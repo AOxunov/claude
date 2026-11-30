@@ -132,8 +132,18 @@ escape-последовательностью: двоеточие — \u003a, `#
 `return (function(){ … })();` — похоже, выполняется он. При вставке SQL-ом нужны оба поля:
 писать сразу на ES5 и класть в `es5` с обёрткой.
 - **Есть:** `variables.<alias>`, `http.post(url, body, headers)` и `http.get(url)` (возвращают
-  разобранный JSON), `userActions.loadToken()`, `redis.publicGet/publicSet`.
+  разобранный JSON), `userActions.loadToken()`, `redis.publicGet/publicSet`,
+  `throws.responseException('BAD_REQUEST', 'текст')` — ответ с ошибкой (15 боевых эндпоинтов, например
+  `v1/place/review`).
 - **Нет:** `Buffer`, `require`, `atob`, `fetch`, `console`.
+
+**Соглашения новых боевых эндпоинтов** (дамп 30.11.2026):
+- списки: параметры `page`, `size`, `locale`, ответ `{total, page, size, items}` (`v1/real-pay/payments`,
+  `v1/notifications`);
+- параметры разбирают в SQL через `pg_input_is_valid`, чтобы мусор не давал ошибку;
+- в SQL стадий не пишут знак вопроса даже в регулярках (`{0,1}` вместо него): похоже, драйвер считает
+  его параметром;
+- `GET`, который пишет в базу, среди боевых нет. `v1/ti/bonus/my-cards` (`P03`) будет первым.
 
 ## cron_schedules
 

@@ -1,0 +1,410 @@
+{
+  "info": {
+    "name": "easy-trip — бонусные карты, приложение",
+    "description": "Проверка API приложения бонусных карт на сервере easy-trip. Ничего не пишет.\n\n1. Вкладка Variables этой коллекции: вписать в et_token свой токен easy-trip. Значение остаётся только на этом компьютере, кнопку Share не нажимать.\n2. Запустить коллекцию целиком (Run).\n\nОжидаемые ответы — 00-Обзор.md, «Проверка на сервере». Генерирует tools/gen_postman.py.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{et_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const raw = String(pm.variables.get(\"et_token\") || \"\");",
+          "const token = raw.replace(/[\"'\\s]/g, \"\").replace(/^(Authorization:)?(Bearer)?/i, \"\");",
+          "if (token !== raw) { pm.variables.set(\"et_token\", token); }"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base",
+      "value": "https://easy-trip.com/endpoint/api"
+    },
+    {
+      "key": "et_token",
+      "value": ""
+    },
+    {
+      "key": "place_id",
+      "value": "867fec8b-2541-42f7-9237-5ad665fd7998"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 card-types — типы карт",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null;",
+              "try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+              "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+              "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    const list = Array.isArray(d) ? d : [];",
+              "    pm.test(\"типы карт: \" + list.map((x) => x.code + \" $\" + x.price_usd + \" = \" + x.price_uzs + \" сум\").join(\", \"), () => pm.expect(list.map((x) => x.code).join()).to.eql(\"X2,X5,X10\"));",
+              "    pm.test(\"накопление $\" + list.map((x) => Number(x.total_usd)).join(\" / \"), () => pm.expect(list.map((x) => Number(x.total_usd)).join()).to.eql(\"40,250,1000\"));",
+              "    pm.test(\"курс \" + (list[0] || {}).rate + \" на \" + (list[0] || {}).rate_date, () => pm.expect(list.length > 0 && list.every((x) => Math.abs(x.price_uzs - x.price_usd * x.rate) <= 1)).to.eql(true));",
+              "}",
+              "if (!ok || !Array.isArray(d)) { if (pm.execution && pm.execution.setNextRequest) { pm.execution.setNextRequest(null); } else { postman.setNextRequest(null); } }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/v1/ti/bonus/card-types?locale=ru",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "bonus",
+            "card-types"
+          ],
+          "query": [
+            {
+              "key": "locale",
+              "value": "ru"
+            }
+          ]
+        },
+        "description": "Типы карт в продаже и цена в сумах по курсу ЦБ на сегодня. price_uzs пусто — нет свежего курса."
+      }
+    },
+    {
+      "name": "02 my-cards — мои карты",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null;",
+              "try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+              "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+              "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"остаток $\" + d.balance_usd + \", в резерве $\" + d.reserved_usd + \", карт: \" + (d.items || []).length,",
+              "        () => pm.expect(Array.isArray(d.items) && typeof d.balance_usd === \"number\").to.eql(true));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/v1/ti/bonus/my-cards?locale=ru",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "bonus",
+            "my-cards"
+          ],
+          "query": [
+            {
+              "key": "locale",
+              "value": "ru"
+            }
+          ]
+        },
+        "description": "Карты пользователя из токена и остатки. До первой покупки — нули и пустой список."
+      }
+    },
+    {
+      "name": "03 card-history — движения",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null;",
+              "try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+              "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+              "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"движений: \" + d.total, () => pm.expect(Array.isArray(d.items) && typeof d.total === \"number\").to.eql(true));",
+              "    pm.test(\"страница 1 по 5\", () => pm.expect(d.page + \"/\" + d.size).to.eql(\"1/5\"));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/v1/ti/bonus/card-history?page=1&size=5&locale=ru",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "bonus",
+            "card-history"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "size",
+              "value": "5"
+            },
+            {
+              "key": "locale",
+              "value": "ru"
+            }
+          ]
+        },
+        "description": "Движения по картам, новые первыми."
+      }
+    },
+    {
+      "name": "04 draws — проведённые розыгрыши",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null;",
+              "try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+              "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+              "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"проведённых розыгрышей: \" + d.total, () => pm.expect(Array.isArray(d.items) && typeof d.total === \"number\").to.eql(true));",
+              "    pm.test(\"личных данных в ответе нет\", () => pm.expect(/user_phone|user_name|user_id/.test(JSON.stringify(d))).to.eql(false));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/v1/ti/bonus/draws?size=5&locale=ru",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "bonus",
+            "draws"
+          ],
+          "query": [
+            {
+              "key": "size",
+              "value": "5"
+            },
+            {
+              "key": "locale",
+              "value": "ru"
+            }
+          ]
+        },
+        "description": "Проведённые розыгрыши для всех: имена скрыты, телефонов и id туристов нет."
+      }
+    },
+    {
+      "name": "05 discount — скидка в объекте",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null;",
+              "try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+              "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+              "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    const known = [null, \"NO_CARD\", \"NO_BALANCE\"];",
+              "    pm.test(\"скидка объекта \" + d.discount_percent + \" %: \" + (d.reason || \"применима\") + (known.includes(d.reason || null) ? \"\" : \" — впишите в place_id объект со скидкой\"),",
+              "        () => pm.expect(known.includes(d.reason || null) && d.discount_percent > 0).to.eql(true));",
+              "    pm.test(\"сумма \" + d.full_amount + \", скидка \" + d.discount_amount + \", к оплате \" + d.amount,",
+              "        () => pm.expect(d.full_amount === 60000000 && d.amount === d.full_amount - d.discount_amount).to.eql(true));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/v1/ti/bonus/discount?place_id={{place_id}}&amount=60000000",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "bonus",
+            "discount"
+          ],
+          "query": [
+            {
+              "key": "place_id",
+              "value": "{{place_id}}"
+            },
+            {
+              "key": "amount",
+              "value": "60000000"
+            }
+          ]
+        },
+        "description": "Какая была бы скидка при оплате 600 000 сум (60000000 тийинов) в объекте place_id. Карты нет — NO_CARD, это правильно. Ничего не резервирует."
+      }
+    },
+    {
+      "name": "06 discount — нет такого объекта",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null;",
+              "try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+              "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+              "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"причина: \" + d.reason, () => pm.expect(d.reason).to.eql(\"PLACE_NOT_FOUND\"));",
+              "    pm.test(\"к оплате полная сумма: \" + d.amount, () => pm.expect(d.amount).to.eql(60000000));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/v1/ti/bonus/discount?place_id=00000000-0000-0000-0000-000000000000&amount=60000000",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "bonus",
+            "discount"
+          ],
+          "query": [
+            {
+              "key": "place_id",
+              "value": "00000000-0000-0000-0000-000000000000"
+            },
+            {
+              "key": "amount",
+              "value": "60000000"
+            }
+          ]
+        },
+        "description": "Ответ без ошибки: reason = PLACE_NOT_FOUND, сумма полная."
+      }
+    },
+    {
+      "name": "07 discount/apply — нет такого платежа",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null;",
+              "try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+              "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+              "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"причина: \" + d.reason, () => pm.expect(d.reason).to.eql(\"PAYMENT_NOT_FOUND\"));",
+              "    pm.test(\"платежа в ответе нет\", () => pm.expect(d.payment_id === null || d.payment_id === undefined).to.eql(true));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"payment_id\": \"00000000-0000-0000-0000-000000000000\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base}}/v1/ti/bonus/discount/apply",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "bonus",
+            "discount",
+            "apply"
+          ]
+        },
+        "description": "Применить скидку к несуществующему платежу: PAYMENT_NOT_FOUND, в базу ничего не пишется."
+      }
+    }
+  ]
+}

@@ -1,8 +1,8 @@
-"""Эмулятор стадий platon для P02: читает эндпоинты из локального platon, подставляет #поле,
-:стадия.поле и $user, проверяет access_condition, выполняет SQL в microservice, вместо random.org
-отвечает сам (проверив тело запроса), JS-стадию JSON.parse(variables.x.value) выполняет как есть.
+"""Эмулятор стадий platon: читает эндпоинты из локального platon, подставляет #поле, :стадия.поле и
+$user, проверяет access_condition, выполняет SQL в microservice, вместо random.org отвечает сам
+(проверив тело запроса), JS-стадию JSON.parse(variables.x.value) выполняет как есть, остальные — Node.
 Каждая стадия — отдельный вызов psql (своя транзакция).
-Запуск: python -I emu.py <папка для временных файлов>
+Запуск сценария P02: python -I emu.py <папка для временных файлов>. Сценарий P03 — emu_p03.py.
 """
 import datetime
 import json
@@ -12,11 +12,15 @@ import subprocess
 import sys
 
 PSQL = 'D:/tools/pgsql17/bin/psql.exe'
-ENV = dict(os.environ, PGHOST='127.0.0.1', PGPORT='5435', PGUSER='postgres', PGCLIENTENCODING='UTF8')
+NODE = 'node'
+ENV = dict(os.environ, PGHOST='127.0.0.1', PGPORT='5435', PGUSER='postgres', PGCLIENTENCODING='UTF8',
+           PGOPTIONS='-c search_path=project,public')
 WORK = sys.argv[1]
 ADMIN = '00000000-0000-4000-8000-0000000000aa'
 GUEST = '00000000-0000-4000-8000-0000000000bb'
-TOKEN = re.compile(r'(?<!:):([A-Za-z_]\w*)((?:\.[A-Za-z_]\w*)*)|#([A-Za-z_]\w*)|\$user\.([A-Za-z_]\w*)')
+TOKEN = re.compile(r'(?<!:):([A-Za-z_]\w*)((?:\.[A-Za-z_]\w*)*)|#([A-Za-z_]\w*)((?:\.[A-Za-z_]\w*)*)|\$user\.([A-Za-z_]\w*)')
+# в SQL строки в кавычках и комментарии не трогаем: 'HH24:MI:SS' — не подстановка
+SQL_TOKEN = re.compile(r"'(?:[^']|'')*'|--[^\n]*|" + TOKEN.pattern)
 sys.stdout.reconfigure(encoding='utf-8')
 
 fails = 0
@@ -63,9 +67,11 @@ def subst_sql(sql, params, vars_, user):
         if m.group(1):
             return lit(resolve(vars_, m.group(1), m.group(2)))
         if m.group(3):
-            return lit(params.get(m.group(3)))
-        return lit(user.get(m.group(4)))
-    return TOKEN.sub(rep, sql)
+            return lit(resolve(params, m.group(3), m.group(4)))
+        if m.group(5):
+            return lit(user.get(m.group(5)))
+        return m.group(0)
+    return SQL_TOKEN.sub(rep, sql)
 
 
 def subst_text(text, params, vars_):
@@ -73,7 +79,7 @@ def subst_text(text, params, vars_):
         if m.group(1):
             v = resolve(vars_, m.group(1), m.group(2))
         elif m.group(3):
-            v = params.get(m.group(3))
+            v = resolve(params, m.group(3), m.group(4))
         else:
             v = None
         if v is None:
@@ -95,6 +101,13 @@ def run_sql(sql, rtype):
     if rtype == 'object' and isinstance(v, dict):
         v = next(iter(v.values()), None)
     return v
+
+
+def run_write(sql, returning):
+    """sql_insert и sql_update: RETURNING добавляет платформа. Строки нет — None."""
+    q = 'with x as (%s\nreturning %s) select row_to_json(x)::text from x limit 1;\n' % (sql.strip().rstrip(';'), returning or '1 as done')
+    out = psql('microservice', q).strip()
+    return json.loads(out) if out else None
 
 
 def eval_cond(c, vars_):
@@ -140,12 +153,31 @@ def fake_random(a, params, vars_, data):
             'id': req['id']}
 
 
+def run_node(code, vars_):
+    """Тело JS-стадии в Node: есть variables и throws.responseException, остального платформенного нет."""
+    path = os.path.join(WORK, 'emu_js.js')
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('const variables = %s;\n' % json.dumps(vars_, ensure_ascii=False)
+                + 'const throws = {responseException: (c, m) => { const e = new Error(m); e.http = c; throw e; }};\n'
+                + 'try { const r = (function () {\n%s\n})(); process.stdout.write(JSON.stringify(r === undefined ? null : r)); }\n' % code
+                + 'catch (e) { process.stdout.write(JSON.stringify({__error: (e.http ? e.http + ": " : "") + e.message})); }\n')
+    r = subprocess.run([NODE, path], capture_output=True)
+    if r.returncode != 0:
+        raise StageError('Node: ' + r.stderr.decode('utf-8', 'replace').strip()[-300:])
+    v = json.loads(r.stdout.decode('utf-8'))
+    if isinstance(v, dict) and '__error' in v:
+        raise StageError(v['__error'])
+    return v
+
+
 def run_js(a, vars_):
     js = json.loads(a['js_eval'])
     m = re.fullmatch(r'return\s+JSON\.parse\(variables\.(\w+)\.value\)', js['code'].strip())
-    if not m or js['es5'] != 'return (function(){return JSON.parse(variables.%s.value)})();' % m.group(1):
-        raise StageError('JS-стадия не поддержана: %s' % js)
-    return vars_[m.group(1)]
+    if m:
+        if js['es5'] != 'return (function(){return JSON.parse(variables.%s.value)})();' % m.group(1):
+            raise StageError('JS-стадия: code и es5 разные: %s' % js)
+        return vars_[m.group(1)]
+    return run_node(js['code'], vars_)
 
 
 def call(eps, method, path, params=None, user=None, random_data=None):
@@ -163,9 +195,12 @@ def call(eps, method, path, params=None, user=None, random_data=None):
                 continue
             a = st['attributes']
             if st['handler'] == 'sql_select':
-                if set(a) != {'datasource', 'sql', 'sql_result_type'} or a['datasource'] != 'project':
+                # у своих эндпоинтов ключи стадии проверяем строго, у чужих — только источник
+                if a['datasource'] != 'project' or (path.startswith('v1/ti/') and set(a) != {'datasource', 'sql', 'sql_result_type'}):
                     raise StageError('ключи SQL-стадии: %s' % sorted(a))
                 vars_[st['alias']] = run_sql(subst_sql(a['sql'], params, vars_, user), a['sql_result_type'])
+            elif st['handler'] in ('sql_insert', 'sql_update'):
+                vars_[st['alias']] = run_write(subst_sql(a['sql'], params, vars_, user), a.get('returning_fields'))
             elif st['handler'] == 'http_request_handler':
                 vars_[st['alias']] = fake_random(a, params, vars_, random_data)
             elif st['handler'] == 'js_eval_handler':

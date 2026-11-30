@@ -1,6 +1,8 @@
 -- =====================================================================================
 -- Тесты 01-DDL.sql. ТОЛЬКО ДЛЯ ЛОКАЛЬНОЙ КОПИИ БАЗЫ: добавляет тестовые объекты, мерчантов,
 -- платежи, пополняет фонды.
+-- Подходят и к одной 01, и к 01 с миграцией 08: после неё платежи хранятся в тийинах, тесты
+-- переводят суммы сами (ti_bonus_test.k).
 -- Запуск: psql -v ON_ERROR_STOP=1 -d microservice -f 03-Тесты-локально.sql
 -- Курс в тестах: 12 650,43 сума за $1. Первая неудачная проверка останавливает скрипт.
 -- =====================================================================================
@@ -37,12 +39,19 @@ begin
 end;
 $$;
 
--- платёж RealPay объекту через его мерчанта
+-- сколько единиц realpay_transaction.amount в одном суме: 1 до миграции 08, 100 (тийины) после
+create function ti_bonus_test.k() returns numeric
+    language sql as
+$$
+select case when to_regprocedure('project.ti_bonus_to_tiyin(numeric)') is null then 1 else 100 end::numeric
+$$;
+
+-- платёж RealPay объекту через его мерчанта; сумма — в сумах
 create function ti_bonus_test.pay(p_user uuid, p_place uuid, p_amount numeric) returns uuid
     language sql as
 $$
 insert into project.realpay_transaction (user_id, place_id, merchant_id, kassa_id, amount, state)
-select p_user, m.place_id, m.id, m.kassa_id, p_amount, 1
+select p_user, m.place_id, m.id, m.kassa_id, p_amount * ti_bonus_test.k(), 1
 from project.merchant m
 where m.place_id = p_place
 returning id
@@ -54,6 +63,18 @@ $$
 update project.realpay_transaction
 set status = p_status, updated_at = now()
 where id = p_payment
+$$;
+
+-- RealPay провёл платёж на сумму со скидкой, хотя резерв уже снят. После 08 платёж к этому времени
+-- снова на полную сумму, и callback такую оплату не пустит: здесь сумма ставится принудительно
+create function ti_bonus_test.late_success(p_payment uuid) returns void
+    language sql as
+$$
+update project.realpay_transaction rt
+set amount = d.pay_amount * ti_bonus_test.k(), status = 'SUCCESS', updated_at = now()
+from project.ti_bonus_discounts d
+where rt.id = p_payment
+  and d.payment_id = rt.id
 $$;
 
 -- номер карты проходит проверку Луна целиком
@@ -182,7 +203,7 @@ select discount_id as d1, discount_amount as d1_amount, discount_usd as d1_usd, 
 from project.ti_bonus_discount_apply(:'p1') \gset
 select ti_bonus_test.ok(:d1_amount = 100000 and :d1_usd = 7.90 and :d1_pay = 900000 and :d1_left = 42.10,
                      '1 000 000 сум, отель 10%: скидка 100 000 сум = $7.90, к оплате 900 000, осталось $42.10');
-select ti_bonus_test.ok((select amount from project.realpay_transaction where id = :'p1') = 900000,
+select ti_bonus_test.ok((select amount from project.realpay_transaction where id = :'p1') = 900000 * ti_bonus_test.k(),
                      'в realpay_transaction сумма со скидкой');
 select ti_bonus_test.ok((select discount_id from project.ti_bonus_discount_apply(:'p1')) = :'d1', 'повторный apply — та же скидка');
 select ti_bonus_test.set_status(:'p1', 'SUCCESS');
@@ -250,7 +271,7 @@ select discount_id as db from project.ti_bonus_discount_apply(:'pb') \gset
 select ti_bonus_test.ok((select status from project.ti_bonus_discounts where id = :'da') = 'RELEASED'
                          and (select balance_usd from project.ti_bonus_cards where id = :'card1') = 39.73,
                      'новый платёж туриста снял резерв прежнего неоплаченного');
-select ti_bonus_test.set_status(:'pa', 'SUCCESS');
+select ti_bonus_test.late_success(:'pa');
 select ti_bonus_test.ok((select status = 'CONFIRMED' and shortfall_usd = 0 from project.ti_bonus_discounts where id = :'da')
                          and (select balance_usd from project.ti_bonus_cards where id = :'card1') = 35.78,
                      'поздняя оплата снятого резерва: списано заново, недостачи нет');
@@ -264,7 +285,7 @@ select discount_id as dc, discount_usd as dc_usd from project.ti_bonus_discount_
 select ti_bonus_test.ok(:dc_usd = 20.00, 'скидка ограничена остатком $20');
 select ti_bonus_test.pay(:'u5', :'pl_half', 100000) as pd \gset
 select discount_id as dd from project.ti_bonus_discount_apply(:'pd') \gset
-select ti_bonus_test.set_status(:'pc', 'SUCCESS');
+select ti_bonus_test.late_success(:'pc');
 select ti_bonus_test.ok((select status = 'CONFIRMED' and shortfall_usd = 3.95 from project.ti_bonus_discounts where id = :'dc')
                          and (select balance_usd from project.ti_bonus_cards where id = :'card5') = 0,
                      'поздняя оплата, денег уже не хватает: недостача $3.95 записана, карта в ноль');

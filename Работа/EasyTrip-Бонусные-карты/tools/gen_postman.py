@@ -1,8 +1,10 @@
-# Генератор коллекции Postman для проверки API админки бонусных карт на сервере easy-trip.
-#   python -I tools/gen_postman.py Bonus-easy-trip.postman_collection.json
-# Токенов в коллекции нет: et_token пустой, его вписывают в Postman (в v12 — значение, в старых
+# Генератор двух коллекций Postman для проверки API бонусных карт на сервере easy-trip: админка (P02)
+# и приложение (P03).
+#   python -I tools/gen_postman.py Bonus-easy-trip.postman_collection.json Bonus-app-easy-trip.postman_collection.json
+# Токенов в коллекциях нет: et_token пустой, его вписывают в Postman (в v12 — значение, в старых
 # версиях — Current value; и то и другое остаётся только на этом компьютере).
-# Проведения розыгрыша, движений фонда и выплат в коллекции нет намеренно: их не откатить.
+# Проведения розыгрыша, движений фонда и выплат в коллекциях нет намеренно: их не откатить. Коллекция
+# приложения ничего не пишет: скидка применяется к несуществующему платежу.
 # Важные значения выведены в названия проверок: в Runner тело ответа по умолчанию не видно.
 import json
 import sys
@@ -141,7 +143,7 @@ write = [
          ['pm.test("черновик отменён: " + d.status, () => pm.expect(d.status).to.eql("CANCELLED"));']),
 ]
 
-collection = {
+admin = {
     'info': {
         'name': 'easy-trip — бонусные карты, админка',
         'description': (
@@ -168,7 +170,77 @@ collection = {
     ],
 }
 
-with open(sys.argv[1], 'w', encoding='utf-8', newline='\n') as fh:
-    json.dump(collection, fh, ensure_ascii=False, indent=2)
-    fh.write('\n')
-print('requests:', len(read) + len(write))
+API = 'v1/ti/bonus/'
+NOID = '00000000-0000-0000-0000-000000000000'
+
+app = [
+    get('01 card-types — типы карт', 'card-types',
+        'Типы карт в продаже и цена в сумах по курсу ЦБ на сегодня. price_uzs пусто — нет свежего курса.',
+        ['const list = Array.isArray(d) ? d : [];',
+         'pm.test("типы карт: " + list.map((x) => x.code + " $" + x.price_usd + " = " + x.price_uzs + " сум").join(", "), '
+         '() => pm.expect(list.map((x) => x.code).join()).to.eql("X2,X5,X10"));',
+         'pm.test("накопление $" + list.map((x) => Number(x.total_usd)).join(" / "), '
+         '() => pm.expect(list.map((x) => Number(x.total_usd)).join()).to.eql("40,250,1000"));',
+         'pm.test("курс " + (list[0] || {}).rate + " на " + (list[0] || {}).rate_date, '
+         '() => pm.expect(list.length > 0 && list.every((x) => Math.abs(x.price_uzs - x.price_usd * x.rate) <= 1)).to.eql(true));'],
+        [{'key': 'locale', 'value': 'ru'}], stop_if='!Array.isArray(d)'),
+    get('02 my-cards — мои карты', 'my-cards',
+        'Карты пользователя из токена и остатки. До первой покупки — нули и пустой список.',
+        ['pm.test("остаток $" + d.balance_usd + ", в резерве $" + d.reserved_usd + ", карт: " + (d.items || []).length,',
+         '    () => pm.expect(Array.isArray(d.items) && typeof d.balance_usd === "number").to.eql(true));'],
+        [{'key': 'locale', 'value': 'ru'}]),
+    get('03 card-history — движения', 'card-history', 'Движения по картам, новые первыми.',
+        ['pm.test("движений: " + d.total, () => pm.expect(Array.isArray(d.items) && typeof d.total === "number").to.eql(true));',
+         'pm.test("страница 1 по 5", () => pm.expect(d.page + "/" + d.size).to.eql("1/5"));'],
+        [{'key': 'page', 'value': '1'}, {'key': 'size', 'value': '5'}, {'key': 'locale', 'value': 'ru'}]),
+    get('04 draws — проведённые розыгрыши', 'draws',
+        'Проведённые розыгрыши для всех: имена скрыты, телефонов и id туристов нет.',
+        ['pm.test("проведённых розыгрышей: " + d.total, () => pm.expect(Array.isArray(d.items) && typeof d.total === "number").to.eql(true));',
+         'pm.test("личных данных в ответе нет", () => pm.expect(/user_phone|user_name|user_id/.test(JSON.stringify(d))).to.eql(false));'],
+        [{'key': 'size', 'value': '5'}, {'key': 'locale', 'value': 'ru'}]),
+    get('05 discount — скидка в объекте', 'discount',
+        'Какая была бы скидка при оплате 600 000 сум (60000000 тийинов) в объекте place_id. Карты нет — NO_CARD, '
+        'это правильно. Ничего не резервирует.',
+        ['const known = [null, "NO_CARD", "NO_BALANCE"];',
+         'pm.test("скидка объекта " + d.discount_percent + " %: " + (d.reason || "применима") + (known.includes(d.reason || null) ? "" : " — впишите в place_id объект со скидкой"),',
+         '    () => pm.expect(known.includes(d.reason || null) && d.discount_percent > 0).to.eql(true));',
+         'pm.test("сумма " + d.full_amount + ", скидка " + d.discount_amount + ", к оплате " + d.amount,',
+         '    () => pm.expect(d.full_amount === 60000000 && d.amount === d.full_amount - d.discount_amount).to.eql(true));'],
+        [{'key': 'place_id', 'value': '{{place_id}}'}, {'key': 'amount', 'value': '60000000'}]),
+    get('06 discount — нет такого объекта', 'discount', 'Ответ без ошибки: reason = PLACE_NOT_FOUND, сумма полная.',
+        ['pm.test("причина: " + d.reason, () => pm.expect(d.reason).to.eql("PLACE_NOT_FOUND"));',
+         'pm.test("к оплате полная сумма: " + d.amount, () => pm.expect(d.amount).to.eql(60000000));'],
+        [{'key': 'place_id', 'value': NOID}, {'key': 'amount', 'value': '60000000'}]),
+    post('07 discount/apply — нет такого платежа', 'discount/apply',
+         'Применить скидку к несуществующему платежу: PAYMENT_NOT_FOUND, в базу ничего не пишется.',
+         {'payment_id': NOID},
+         ['pm.test("причина: " + d.reason, () => pm.expect(d.reason).to.eql("PAYMENT_NOT_FOUND"));',
+          'pm.test("платежа в ответе нет", () => pm.expect(d.payment_id === null || d.payment_id === undefined).to.eql(true));']),
+]
+
+app_collection = {
+    'info': {
+        'name': 'easy-trip — бонусные карты, приложение',
+        'description': (
+            'Проверка API приложения бонусных карт на сервере easy-trip. Ничего не пишет.\n\n'
+            '1. Вкладка Variables этой коллекции: вписать в et_token свой токен easy-trip. Значение остаётся '
+            'только на этом компьютере, кнопку Share не нажимать.\n'
+            '2. Запустить коллекцию целиком (Run).\n\n'
+            'Ожидаемые ответы — 00-Обзор.md, «Проверка на сервере». Генерирует tools/gen_postman.py.'),
+        'schema': 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
+    },
+    'auth': admin['auth'],
+    'event': admin['event'],
+    'variable': [
+        {'key': 'base', 'value': 'https://easy-trip.com/endpoint/api'},
+        {'key': 'et_token', 'value': ''},
+        {'key': 'place_id', 'value': '867fec8b-2541-42f7-9237-5ad665fd7998'},
+    ],
+    'item': app,
+}
+
+for path, body in zip(sys.argv[1:3], (admin, app_collection)):
+    with open(path, 'w', encoding='utf-8', newline='\n') as fh:
+        json.dump(body, fh, ensure_ascii=False, indent=2)
+        fh.write('\n')
+print('requests: admin', len(read) + len(write), ' app', len(app))
