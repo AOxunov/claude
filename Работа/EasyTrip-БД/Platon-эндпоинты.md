@@ -24,8 +24,8 @@ date: 2026-11-05
 - **Порядок.** Стадии выполняются по `sort_order`. Стадия с alias `_body` формирует ответ.
 - **Адрес.** Снаружи — `https://easy-trip.com/endpoint/api/<path>`; cron вызывает
   `http://gateway/endpoint/api/<path>`. В `path` нет ведущего `/`.
-- **Ответ.** Обёртка `{error, message, timestamp, code, path, data, …}`, результат `_body` — в
-  `data`. Без токена у `bearer` — HTTP 401 (`code = app.error.token.auth.credentials.not.found`),
+- **Ответ.** Обёртка `{error, message, timestamp, code, path, data, response, status, statusText}`,
+  результат `_body` — в `data`; boolean из SQL приходит как `true` / `false`, `timestamp` — в UTC. Без токена у `bearer` — HTTP 401 (`code = app.error.token.auth.credentials.not.found`),
   нет адреса или метода — 404. Так снаружи видно, вставлен ли GET-эндпоинт: 401 — есть, 404 —
   нет (GET на POST-адрес — тоже 404). Эндпоинты, вставленные SQL-ом (`P02` бонусных карт),
   30.11.2026 на сервере отвечали; перезапускали ли платформу, не знаю.
