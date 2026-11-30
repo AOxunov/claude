@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "easy-trip — бонусные карты, админка",
-    "description": "Проверка API админки бонусных карт на сервере easy-trip. Перед запуском вписать в переменную коллекции et_token свой токен easy-trip (только в Current value, чтобы он не попал в экспорт). Запускать целиком (Run collection): чтение, потом пробный черновик розыгрыша, он в конце отменяется. Порядок и ожидаемые ответы — 00-Обзор.md, «Проверка на сервере». Генерирует tools/gen_postman.py.",
+    "description": "Проверка API админки бонусных карт на сервере easy-trip.\n\n1. Вкладка Variables этой коллекции: вписать в et_token свой токен easy-trip. Значение остаётся только на этом компьютере, кнопку Share не нажимать.\n2. Запустить коллекцию целиком (Run): чтение, потом пробный черновик розыгрыша, он в конце отменяется.\n\nПорядок и ожидаемые ответы — 00-Обзор.md, «Проверка на сервере». Генерирует tools/gen_postman.py.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -14,6 +14,19 @@
       }
     ]
   },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const raw = String(pm.variables.get(\"et_token\") || \"\");",
+          "const token = raw.replace(/[\"'\\s]/g, \"\").replace(/^(Authorization:)?(Bearer)?/i, \"\");",
+          "if (token !== raw) { pm.variables.set(\"et_token\", token); }"
+        ]
+      }
+    }
+  ],
   "variable": [
     {
       "key": "base",
@@ -48,11 +61,18 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const j = pm.response.json();",
-                  "const d = j && j.data !== undefined && j.data !== null ? j.data : j;",
-                  "pm.test(\"ответ 200\" + (pm.response.code === 200 ? \"\" : \": \" + (j.message || j.error)), () => pm.expect(pm.response.code).to.eql(200));",
-                  "pm.test(\"is_admin = true (нет — insert в ti_bonus_admins)\", () => pm.expect(d.is_admin).to.eql(true));",
-                  "if (d.is_admin !== true) { if (pm.execution && pm.execution.setNextRequest) { pm.execution.setNextRequest(null); } else { postman.setNextRequest(null); } }"
+                  "let j = null;",
+                  "try { j = pm.response.json(); } catch (e) { j = null; }",
+                  "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+                  "const ok = pm.response.code === 200;",
+                  "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+                  "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+                  "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+                  "if (ok) {",
+                  "    pm.test(\"is_admin = true\" + (d.is_admin === true ? \"\" : \": нет строки в ti_bonus_admins, ваш user_id \" + d.user_id),",
+                  "        () => pm.expect(d.is_admin).to.eql(true));",
+                  "}",
+                  "if (!ok || d.is_admin !== true) { if (pm.execution && pm.execution.setNextRequest) { pm.execution.setNextRequest(null); } else { postman.setNextRequest(null); } }"
                 ]
               }
             }
@@ -84,14 +104,21 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const j = pm.response.json();",
-                  "const d = j && j.data !== undefined && j.data !== null ? j.data : j;",
-                  "pm.test(\"ответ 200\" + (pm.response.code === 200 ? \"\" : \": \" + (j.message || j.error)), () => pm.expect(pm.response.code).to.eql(200));",
-                  "pm.test(\"ежедневные розыгрыши включены\", () => pm.expect(d.daily_draws).to.eql(\"TOURIST,OBJECT\"));",
-                  "pm.test(\"цепочка розыгрышей цела\", () => pm.expect(d.chain_ok).to.eql(true));",
-                  "pm.test(\"карты сходятся с журналом\", () => pm.expect(d.card_mismatches).to.eql(0));",
-                  "pm.test(\"розыгрышей с ошибкой нет\", () => pm.expect(d.draws_with_errors).to.eql(0));",
-                  "pm.test(\"курс ЦБ загружен (после первого запуска TiCurrencyLoad)\", () => pm.expect(d.rate_fresh).to.eql(true));"
+                  "let j = null;",
+                  "try { j = pm.response.json(); } catch (e) { j = null; }",
+                  "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+                  "const ok = pm.response.code === 200;",
+                  "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+                  "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+                  "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+                  "if (ok) {",
+                  "    pm.test(\"ежедневные розыгрыши включены: \" + d.daily_draws, () => pm.expect(d.daily_draws).to.eql(\"TOURIST,OBJECT\"));",
+                  "    pm.test(\"цепочка розыгрышей цела\", () => pm.expect(d.chain_ok).to.eql(true));",
+                  "    pm.test(\"карт, не сошедшихся с журналом: \" + d.card_mismatches, () => pm.expect(d.card_mismatches).to.eql(0));",
+                  "    pm.test(\"розыгрышей с ошибкой: \" + d.draws_with_errors, () => pm.expect(d.draws_with_errors).to.eql(0));",
+                  "    pm.test(\"курс ЦБ свежий: \" + d.usd_rate + \" на \" + d.usd_rate_date, () => pm.expect(d.rate_fresh).to.eql(true));",
+                  "    pm.test(\"сбоев за сутки: \" + d.errors_24h, () => pm.expect(d.errors_24h).to.eql(0));",
+                  "}"
                 ]
               }
             }
@@ -112,7 +139,7 @@
                 "health"
               ]
             },
-            "description": "Сводка: ежедневные розыгрыши, цепочка хешей, сверка карт, курс ЦБ. Курс появится после первого запуска cron TiCurrencyLoad (P01)."
+            "description": "Сводка: ежедневные розыгрыши, цепочка хешей, сверка карт, курс ЦБ, сбои за сутки. Курс появляется после первого запуска cron TiCurrencyLoad (P01)."
           }
         },
         {
@@ -123,12 +150,20 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const j = pm.response.json();",
-                  "const d = j && j.data !== undefined && j.data !== null ? j.data : j;",
-                  "pm.test(\"ответ 200\" + (pm.response.code === 200 ? \"\" : \": \" + (j.message || j.error)), () => pm.expect(pm.response.code).to.eql(200));",
-                  "const daily = (Array.isArray(d) ? d : []).filter((x) => x.kind === \"DAILY\").map((x) => x.audience);",
-                  "pm.test(\"есть ежедневный для туристов\", () => pm.expect(daily.includes(\"TOURIST\")).to.eql(true));",
-                  "pm.test(\"есть ежедневный для объектов\", () => pm.expect(daily.includes(\"OBJECT\")).to.eql(true));"
+                  "let j = null;",
+                  "try { j = pm.response.json(); } catch (e) { j = null; }",
+                  "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+                  "const ok = pm.response.code === 200;",
+                  "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+                  "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+                  "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+                  "if (ok) {",
+                  "    const list = Array.isArray(d) ? d : [];",
+                  "    const daily = (a) => list.filter((x) => x.kind === \"DAILY\" && x.audience === a);",
+                  "    const show = (a) => daily(a).slice(0, 2).map((x) => x.date_from + \" \" + x.status + (x.error ? \" (\" + x.error + \")\" : \"\")).join(\", \") || \"нет\";",
+                  "    pm.test(\"ежедневный для туристов: \" + show(\"TOURIST\"), () => pm.expect(daily(\"TOURIST\").length > 0).to.eql(true));",
+                  "    pm.test(\"ежедневный для объектов: \" + show(\"OBJECT\"), () => pm.expect(daily(\"OBJECT\").length > 0).to.eql(true));",
+                  "}"
                 ]
               }
             }
@@ -166,10 +201,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const j = pm.response.json();",
-                  "const d = j && j.data !== undefined && j.data !== null ? j.data : j;",
-                  "pm.test(\"ответ 200\" + (pm.response.code === 200 ? \"\" : \": \" + (j.message || j.error)), () => pm.expect(pm.response.code).to.eql(200));",
-                  "pm.test(\"два фонда: TOURIST и OBJECT\", () => pm.expect((Array.isArray(d) ? d : []).map((x) => x.fund).join()).to.eql(\"TOURIST,OBJECT\"));"
+                  "let j = null;",
+                  "try { j = pm.response.json(); } catch (e) { j = null; }",
+                  "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+                  "const ok = pm.response.code === 200;",
+                  "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+                  "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+                  "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+                  "if (ok) {",
+                  "    const list = Array.isArray(d) ? d : [];",
+                  "    pm.test(\"два фонда: \" + list.map((x) => x.fund + \" \" + x.balance_usd).join(\", \"), () => pm.expect(list.map((x) => x.fund).join()).to.eql(\"TOURIST,OBJECT\"));",
+                  "}"
                 ]
               }
             }
@@ -201,10 +243,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const j = pm.response.json();",
-                  "const d = j && j.data !== undefined && j.data !== null ? j.data : j;",
-                  "pm.test(\"ответ 200\" + (pm.response.code === 200 ? \"\" : \": \" + (j.message || j.error)), () => pm.expect(pm.response.code).to.eql(200));",
-                  "pm.test(\"список (может быть пустым)\", () => pm.expect(Array.isArray(d)).to.eql(true));"
+                  "let j = null;",
+                  "try { j = pm.response.json(); } catch (e) { j = null; }",
+                  "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+                  "const ok = pm.response.code === 200;",
+                  "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+                  "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+                  "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+                  "if (ok) {",
+                  "    const list = Array.isArray(d) ? d : [];",
+                  "    pm.test(\"движений фонда: \" + list.length, () => pm.expect(Array.isArray(d)).to.eql(true));",
+                  "}"
                 ]
               }
             }
@@ -243,10 +292,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const j = pm.response.json();",
-                  "const d = j && j.data !== undefined && j.data !== null ? j.data : j;",
-                  "pm.test(\"ответ 200\" + (pm.response.code === 200 ? \"\" : \": \" + (j.message || j.error)), () => pm.expect(pm.response.code).to.eql(200));",
-                  "pm.test(\"список (может быть пустым)\", () => pm.expect(Array.isArray(d)).to.eql(true));"
+                  "let j = null;",
+                  "try { j = pm.response.json(); } catch (e) { j = null; }",
+                  "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+                  "const ok = pm.response.code === 200;",
+                  "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+                  "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+                  "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+                  "if (ok) {",
+                  "    const list = Array.isArray(d) ? d : [];",
+                  "    pm.test(\"победителей: \" + list.length, () => pm.expect(Array.isArray(d)).to.eql(true));",
+                  "}"
                 ]
               }
             }
@@ -284,10 +340,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const j = pm.response.json();",
-                  "const d = j && j.data !== undefined && j.data !== null ? j.data : j;",
-                  "pm.test(\"ответ 200\" + (pm.response.code === 200 ? \"\" : \": \" + (j.message || j.error)), () => pm.expect(pm.response.code).to.eql(200));",
-                  "pm.test(\"список (может быть пустым)\", () => pm.expect(Array.isArray(d)).to.eql(true));"
+                  "let j = null;",
+                  "try { j = pm.response.json(); } catch (e) { j = null; }",
+                  "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+                  "const ok = pm.response.code === 200;",
+                  "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+                  "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+                  "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+                  "if (ok) {",
+                  "    const list = Array.isArray(d) ? d : [];",
+                  "    pm.test(\"записей о сбоях: \" + list.length + (list.length ? \", последняя: \" + list[0].created_at + \" \" + list[0].source + \": \" + list[0].message : \"\"), () => pm.expect(Array.isArray(d)).to.eql(true));",
+                  "}"
                 ]
               }
             }
@@ -343,13 +406,19 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const j = pm.response.json();",
-                  "const d = j && j.data !== undefined && j.data !== null ? j.data : j;",
-                  "pm.test(\"ответ 200\" + (pm.response.code === 200 ? \"\" : \": \" + (j.message || j.error)), () => pm.expect(pm.response.code).to.eql(200));",
-                  "pm.test(\"черновик создан\", () => pm.expect(d.status).to.eql(\"DRAFT\"));",
-                  "pm.test(\"призы из массива\", () => pm.expect(d.prizes).to.eql(\"2.00 + 1.00\"));",
-                  "pm.collectionVariables.set(\"draw_id\", d.id || \"\");",
-                  "if (!d.id) { if (pm.execution && pm.execution.setNextRequest) { pm.execution.setNextRequest(null); } else { postman.setNextRequest(null); } }"
+                  "let j = null;",
+                  "try { j = pm.response.json(); } catch (e) { j = null; }",
+                  "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+                  "const ok = pm.response.code === 200;",
+                  "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+                  "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+                  "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+                  "if (ok) {",
+                  "    pm.test(\"черновик создан: \" + d.status, () => pm.expect(d.status).to.eql(\"DRAFT\"));",
+                  "    pm.test(\"призы из массива: \" + d.prizes, () => pm.expect(d.prizes).to.eql(\"2.00 + 1.00\"));",
+                  "    pm.collectionVariables.set(\"draw_id\", d.id || \"\");",
+                  "}",
+                  "if (!ok || !d.id) { if (pm.execution && pm.execution.setNextRequest) { pm.execution.setNextRequest(null); } else { postman.setNextRequest(null); } }"
                 ]
               }
             }
@@ -396,11 +465,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const j = pm.response.json();",
-                  "const d = j && j.data !== undefined && j.data !== null ? j.data : j;",
-                  "pm.test(\"ответ 200\" + (pm.response.code === 200 ? \"\" : \": \" + (j.message || j.error)), () => pm.expect(pm.response.code).to.eql(200));",
-                  "pm.test(\"черновик сохранился в базе\", () => pm.expect(d.id).to.eql(pm.collectionVariables.get(\"draw_id\")));",
-                  "pm.test(\"два приза\", () => pm.expect((d.prizes || []).length).to.eql(2));"
+                  "let j = null;",
+                  "try { j = pm.response.json(); } catch (e) { j = null; }",
+                  "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+                  "const ok = pm.response.code === 200;",
+                  "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+                  "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+                  "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+                  "if (ok) {",
+                  "    pm.test(\"черновик сохранился в базе\", () => pm.expect(d.id).to.eql(pm.collectionVariables.get(\"draw_id\")));",
+                  "    pm.test(\"призов в базе: \" + (d.prizes || []).length, () => pm.expect((d.prizes || []).length).to.eql(2));",
+                  "}"
                 ]
               }
             }
@@ -438,10 +513,16 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const j = pm.response.json();",
-                  "const d = j && j.data !== undefined && j.data !== null ? j.data : j;",
-                  "pm.test(\"ответ 200\" + (pm.response.code === 200 ? \"\" : \": \" + (j.message || j.error)), () => pm.expect(pm.response.code).to.eql(200));",
-                  "pm.test(\"призы из строки\", () => pm.expect(d.prizes).to.eql(\"3.00 + 2.00 + 1.00\"));"
+                  "let j = null;",
+                  "try { j = pm.response.json(); } catch (e) { j = null; }",
+                  "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+                  "const ok = pm.response.code === 200;",
+                  "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+                  "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+                  "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+                  "if (ok) {",
+                  "    pm.test(\"призы из строки: \" + d.prizes, () => pm.expect(d.prizes).to.eql(\"3.00 + 2.00 + 1.00\"));",
+                  "}"
                 ]
               }
             }
@@ -488,10 +569,16 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const j = pm.response.json();",
-                  "const d = j && j.data !== undefined && j.data !== null ? j.data : j;",
-                  "pm.test(\"ответ 200\" + (pm.response.code === 200 ? \"\" : \": \" + (j.message || j.error)), () => pm.expect(pm.response.code).to.eql(200));",
-                  "pm.test(\"черновик отменён\", () => pm.expect(d.status).to.eql(\"CANCELLED\"));"
+                  "let j = null;",
+                  "try { j = pm.response.json(); } catch (e) { j = null; }",
+                  "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+                  "const ok = pm.response.code === 200;",
+                  "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+                  "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+                  "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+                  "if (ok) {",
+                  "    pm.test(\"черновик отменён: \" + d.status, () => pm.expect(d.status).to.eql(\"CANCELLED\"));",
+                  "}"
                 ]
               }
             }
