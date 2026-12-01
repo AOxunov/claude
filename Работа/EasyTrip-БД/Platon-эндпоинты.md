@@ -134,7 +134,8 @@ escape-последовательностью: двоеточие — \u003a, `#
 - **Есть:** `variables.<alias>`, `http.post(url, body, headers)` и `http.get(url)` (возвращают
   разобранный JSON), `userActions.loadToken()`, `redis.publicGet/publicSet`,
   `throws.responseException('BAD_REQUEST', 'текст')` — ответ с ошибкой (15 боевых эндпоинтов, например
-  `v1/place/review`).
+  `v1/place/review`); `jdbc.execute(sql)` и `jdbc.queryForMap(sql)` — SQL строкой, без параметров
+  (11 эндпоинтов); `jwt.generateToken(…)` и `redis.publicClear(…)` — в `v1/notifications/push/send`.
 - **Нет:** `Buffer`, `require`, `atob`, `fetch`, `console`.
 
 **Соглашения новых боевых эндпоинтов** (дамп 30.11.2026):
@@ -170,6 +171,10 @@ escape-последовательностью: двоеточие — \u003a, `#
   работают сразу. Но и сохранение помогает не всегда: `NotificationPushSend` сохранён 26.11 в 18:02, а
   последний запуск — 26.11 09:14. После удачного запуска `details` =
   `{"cron_message_successfully_done": null}`.
+- **Конструктор** (скриншоты 01.12.2026): `Cron (Schedule) ни бошқариш` — список с «Сўнги ишлаган вақти /
+  Тафсилотлар» и `Modified by` (пусто — задачу не сохраняли), кнопки «Синхронизациялаш» (похоже,
+  перечитывает задачи из базы) и `Refresh`. Форма — «Сақлаш», «Чиқиш», красная «Ўчириш» (удалить);
+  переключателя состояния нет, заголовок `Authorization` виден открытым текстом.
 - **Время:** `created_at` у вставленных из DataGrip — UTC (сессия DataGrip в UTC), `updated_at` и
   `last_run_time` пишет платформа — Ташкент.
 - **Задачи бонусных карт:** `TiCurrencyLoad` (`15 */3 * * *`) и `TiBonusSync` (`*/10 * * * *`)
