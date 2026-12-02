@@ -21,7 +21,8 @@ date: 2026-11-05
   (callback-и RealPay).
 - **Внешних ключей нет.** Ни `api_stages.endpoint_id`, ни уникальности `method + path`.
   Дубликат пути никто не остановит. На проде так и вышло: у пяти `v1/real-pay/callback/*` по два
-  активных эндпоинта (30.11.2026).
+  активных эндпоинта (30.11.2026); старые выключены 02.12.2026. Найти дубли:
+  `select method, path, count(*) from api_endpoints where state = 1 group by 1, 2 having count(*) > 1;`
 - **Порядок.** Стадии выполняются по `sort_order`. Стадия с alias `_body` формирует ответ.
 - **Адрес.** Снаружи — `https://easy-trip.com/endpoint/api/<path>`; cron вызывает
   `http://gateway/endpoint/api/<path>`. В `path` нет ведущего `/`.

@@ -47,8 +47,10 @@ date: 2026-09-22
 > [!warning] Дамп прода 30.11.2026
 > - Появилась группа `prod real-pay` (14 эндпоинтов): `create/template`, `create/merchant`,
 >   `callback/*`, `payments`, `payments/received`, `merchant/status`, `contract-update`.
-> - У пяти `v1/real-pay/callback/*` — **дубли**: старые `-11…-15` (код edu, `students_payments`) тоже
->   `state = 1`. Выключить старые.
+> - У пяти `v1/real-pay/callback/*` были **дубли**: старые `-11…-15` (код edu, `students_payments`) тоже
+>   `state = 1`. **Выключены 02.12.2026.**
+> - `prod real-pay` — копия stage-набора (`-2…-9` → `-102…-109`), сделанная SQL-ом между 02.11 и 30.11.
+>   Стадии callback-ов совпадают со stage слово в слово: это код из этой заметки.
 > - `payment/create` изменён 26–27.11: пользователь — из `auth.pa_auth_users`, `amount` — в тийинах.
 >   Ниже — прежняя версия.
 
