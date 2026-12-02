@@ -405,6 +405,62 @@
         },
         "description": "Применить скидку к несуществующему платежу: PAYMENT_NOT_FOUND, в базу ничего не пишется."
       }
+    },
+    {
+      "name": "08 card/buy — нет такой карты",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null;",
+              "try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+              "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+              "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"причина: \" + d.reason, () => pm.expect(d.reason).to.eql(\"BAD_TYPE\"));",
+              "    pm.test(\"заказа нет\", () => pm.expect(d.payment_id === null || d.payment_id === undefined).to.eql(true));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"X7\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base}}/v1/ti/bonus/card/buy",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "bonus",
+            "card",
+            "buy"
+          ]
+        },
+        "description": "Заказ несуществующей карты X7: BAD_TYPE, в базу ничего не пишется. Есть эндпоинт и миграция 09."
+      }
     }
   ]
 }

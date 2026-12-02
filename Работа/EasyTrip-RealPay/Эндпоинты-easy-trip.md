@@ -44,6 +44,11 @@ date: 2026-09-22
 
 `auth/sdk` и `payment/create` лежат без `stage/` — привести к общей схеме.
 
+**Касса Realsoft (продажа бонусных карт, 02.12.2026):** свои callback-и `v1/ti/real-pay/callback/*` и
+покупка `POST v1/ti/bonus/card/buy` — `P04` модуля
+[[EasyTrip-Бонусные-карты/00-Обзор#Покупка карты|бонусных карт]]. Ответы те же, что у боевых, но только
+по платежам за карты.
+
 > [!warning] Дамп прода 30.11.2026
 > - Появилась группа `prod real-pay` (14 эндпоинтов): `create/template`, `create/merchant`,
 >   `callback/*`, `payments`, `payments/received`, `merchant/status`, `contract-update`.
