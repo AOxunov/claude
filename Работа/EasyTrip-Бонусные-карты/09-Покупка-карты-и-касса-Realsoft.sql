@@ -19,6 +19,7 @@
 -- Когда касса Realsoft создана — вписать её kassa_id (из ответа RealPay или merchant.kassa_id):
 --   update project.ti_bonus_settings set value = '<kassa_id>', updated_at = now() where code = 'card_kassa_id';
 -- До этого покупка отвечает NO_KASSA и ничего не создаёт.
+-- Реквизиты кассы в RealPay: вход — payment_id; выход для info — product_name, для payment — payment_status.
 -- =====================================================================================
 
 begin;
@@ -154,7 +155,8 @@ begin
     -- НДС входит в цену: сумма × ставка / (100 + ставка)
     v_vat := case when r.vat_percent > 0 then round(r.amount * r.vat_percent / (100 + r.vat_percent)) else 0 end;
     v_res := jsonb_build_object(
-            'additional', jsonb_build_object('place_name', 'Easy-trip: ' || r.card_name),
+            -- ключ — как выходное поле кассы карт в RealPay (Chiquvchi parametrlar, ответ info)
+            'additional', jsonb_build_object('product_name', 'Easy-trip: ' || r.card_name),
             'ofd', jsonb_build_object('items', jsonb_build_array(jsonb_build_object(
                     'name', 'Easy-trip ' || r.card_name,
                     'barcode', '',

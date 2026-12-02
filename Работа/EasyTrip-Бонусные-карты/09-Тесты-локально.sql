@@ -185,8 +185,8 @@ select ti_bonus_test.ok(project.ti_bonus_rp_info(:'b1_payment_id', 'TEST-K9-REAL
                         'info: сумма в сумах, на тийин больше, мусор — −3');
 select project.ti_bonus_rp_info(:'b1_payment_id', ' TEST-K9-REALSOFT ', '25300900.00') as j \gset
 select ti_bonus_test.ok(:'j'::jsonb ->> 'response_code' = '0' and :'j'::jsonb ->> 'response_message' = 'Success'
-                            and :'j'::jsonb -> 'additional' ->> 'place_name' = 'Easy-trip: X2 chegirma kartasi',
-                        'info: заказ X2 можно оплатить');
+                            and :'j'::jsonb -> 'additional' = '{"product_name": "Easy-trip: X2 chegirma kartasi"}'::jsonb,
+                        'info: заказ X2 можно оплатить, в additional только product_name');
 select ti_bonus_test.ok((select x ->> 'name' = 'Easy-trip X2 chegirma kartasi' and x ->> 'spic' = '12345678901234567'
                                     and x ->> 'package_code' = '7654321' and (x ->> 'good_price')::numeric = 25300900
                                     and (x ->> 'price')::numeric = 25300900 and (x ->> 'vat_percent')::numeric = 12

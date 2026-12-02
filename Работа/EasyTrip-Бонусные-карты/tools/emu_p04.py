@@ -123,7 +123,7 @@ values (null, '%(k)s', 1, 'Realsoft', 'Realsoft', 301234567, '12345678901234567'
     check(err is None and r['response_code'] == -1, 'info с кассой объекта — −1', (r, err))
     r, err = info(pay, 25300900)
     it = (r or {}).get('ofd', {}).get('items', [{}])[0]
-    check(err is None and r['response_code'] == 0 and r['additional'] == {'place_name': 'Easy-trip: X2 chegirma kartasi'}
+    check(err is None and r['response_code'] == 0 and r['additional'] == {'product_name': 'Easy-trip: X2 chegirma kartasi'}
           and it['name'] == 'Easy-trip X2 chegirma kartasi' and it['price'] == 25300900 and it['vat'] == 2710811
           and it['spic'] == '12345678901234567' and r['ofd']['extra_info'] == {'phone_number': '998901112233'},
           'info: 0, позиция чека с ИКПУ и НДС, телефон', (r, err))
