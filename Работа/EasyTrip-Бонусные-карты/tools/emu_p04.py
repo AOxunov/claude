@@ -41,6 +41,8 @@ eps = {(x['method'], x['path']): x for x in json.loads(rows)}
 TOURIST = '00000000-0000-4000-8000-000000000c01'
 OWNER = '00000000-0000-4000-8000-000000000c03'
 HOTEL = '00000000-0000-4000-8000-000000000cc1'
+RS_PLACE = '00000000-0000-4000-8000-000000000cc2'
+RS_OWNER = '00000000-0000-4000-8000-000000000c04'
 KASSA = 'TEST-EMU-REALSOFT'
 CB = 'v1/ti/real-pay/callback/'
 APP = 'v1/ti/bonus/'
@@ -99,22 +101,32 @@ insert into project.places (id, place_type, name_uz, card_discount_percentage, s
 values ('%(h)s', 'HOTEL', 'E9 mehmonxona', 10, 1, 'ACCEPTED', '%(w)s') on conflict do nothing;
 insert into project.merchant (place_id, kassa_id, state, name, tin_or_pinfl)
 values ('%(h)s', 'TEST-EMU-HOTEL9', 1, 'hotel', 123456789);
+insert into project.places (id, place_type, name_uz, card_discount_percentage, state, moderator_status, user_id)
+values ('%(r)s', 'FINANCE', 'E9 REALSOFT', 0, 1, 'CREATED', null) on conflict do nothing;
 insert into project.merchant (place_id, kassa_id, state, name, brand_name, tin_or_pinfl, spic, package_code, vat_percent)
-values (null, '%(k)s', 1, 'Realsoft', 'Realsoft', 301234567, '12345678901234567', '7654321', 12);
-""" % {'t': TOURIST, 'w': OWNER, 'h': HOTEL, 'k': KASSA})
+values ('%(r)s', '%(k)s', 1, 'Realsoft', 'Realsoft', 301234567, '12345678901234567', '7654321', 12);
+update project.ti_bonus_settings set value = 'TEST-EMU-NONE' where code = 'card_kassa_id';
+""" % {'t': TOURIST, 'w': OWNER, 'h': HOTEL, 'k': KASSA, 'r': RS_PLACE})
 
-    print('== касса ещё не вписана')
+    print('== касса не вписана, у объекта кассы нет владельца')
     b, err = buy('X2')
-    check(err is None and b['reason'] == 'NO_KASSA' and b['payment_id'] is None, 'card/buy — NO_KASSA, ничего не создано', (b, err))
+    check(err is None and b['reason'] == 'NO_KASSA' and b['payment_id'] is None, 'card/buy без строки кассы — NO_KASSA, ничего не создано', (b, err))
     b, err = buy('X7')
     check(err is None and b['reason'] == 'BAD_TYPE', 'card/buy неизвестной карты — BAD_TYPE', (b, err))
     ms("update project.ti_bonus_settings set value = '%s' where code = 'card_kassa_id';" % KASSA)
+    b, err = buy('X2')
+    check(err is None and b['reason'] == 'NO_OWNER' and b['payment_id'] is None, 'card/buy, у объекта кассы нет владельца — NO_OWNER', (b, err))
+    check(ms("select count(*) from project.realpay_transaction where user_id = '%s';" % TOURIST) == '0', 'платежей не создано')
+    ms("update project.places set user_id = '%s' where id = '%s';" % (RS_OWNER, RS_PLACE))
 
     print('== покупка X2')
     b, err = buy('X2')
     check(err is None and b['reason'] is None and b['kassa_id'] == KASSA and b['amount'] == 25300900 and b['code'] == 'X2'
           and b['price_uzs'] == 253009 and isinstance(b['amount'], int), 'card/buy: 25 300 900 тийинов на кассу Realsoft', (b, err))
     pay = b['payment_id']
+    check(ms("select place_id::text || '|' || (merchant_id = (select id from project.merchant where kassa_id = '%s'))::text "
+             "from project.realpay_transaction where id = '%s';" % (KASSA, pay)) == RS_PLACE + '|true',
+          'платёж записан на объект и мерчанта кассы Realsoft')
     b2, err = buy('X2')
     check(err is None and b2['payment_id'] == pay, 'повторное нажатие — тот же заказ', (b2, err))
     r, err = info(pay, 253009)

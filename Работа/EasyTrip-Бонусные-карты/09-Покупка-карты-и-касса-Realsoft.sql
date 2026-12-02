@@ -1,12 +1,15 @@
 -- =====================================================================================
 -- Миграция 09 (02.12.2026): покупка карты через кассу Realsoft и её callback-и.
 --
+-- Касса карт — строка в merchant, заведённая вручную 02.12.2026: мерчант и объект Realsoft (merchant и
+-- places, id 00000000-0000-0000-0000-000000000000), kassa_id 47517466-bed7-4911-8226-3136f47e6b24.
+-- Платёж за карту пишется на этого мерчанта и его объект.
+--
 -- Добавляет:
---   - настройки card_kassa_id (касса Realsoft, вписать после её создания) и card_place_id;
---   - служебный объект «Скидочные карты easy-trip» (state = 0, в списках не виден): платёж за
---     карту ссылается на него, потому что realpay_transaction.place_id обязателен. Владелец —
---     первый администратор бонусов: ему, как владельцу объекта, придут уведомления о продажах;
---   - ti_bonus_app_card_buy — заказ карты из приложения (POST v1/ti/bonus/card/buy, P04);
+--   - настройку card_kassa_id = kassa_id кассы Realsoft (пусто — продажа закрыта);
+--   - ti_bonus_app_card_buy — заказ карты из приложения (POST v1/ti/bonus/card/buy, P04). Пока у объекта
+--     кассы нет владельца (places.user_id), отвечает NO_OWNER: владельцу уходит уведомление «Вам поступил
+--     платёж», и без владельца оплата может упасть уже после списания денег;
 --   - ti_bonus_rp_* — ответы на callback-и RealPay кассы Realsoft (v1/ti/real-pay/callback/*,
 --     P04). Работают только с платежами за карты: оплаты объектам им не видны;
 --   - правило: владелец в своём объекте скидку не получает (ti_bonus_discount_apply,
@@ -16,9 +19,8 @@
 -- Запуск: база microservice, весь файл одним прогоном (DataGrip: консоль на microservice,
 -- Ctrl+A, Ctrl+Enter). Скрипт сам переходит на роль project. Нужны 01, 07, 08.
 --
--- Когда касса Realsoft создана — миграция 10 (10-Касса-Realsoft-строка-merchant.sql): строка кассы
--- в merchant (её нет — касса создана в кабинете RealPay) и kassa_id в ti_bonus_settings.card_kassa_id.
--- До этого покупка отвечает NO_KASSA и ничего не создаёт.
+-- Коды чека (ИКПУ, код упаковки, ставка НДС) — в строке кассы в merchant: spic, package_code, vat_percent.
+-- Пусто — коды боевого callback-а info и НДС 0.
 -- Реквизиты кассы в RealPay: вход — payment_id; выход для info — product_name, для payment — payment_status.
 -- =====================================================================================
 
@@ -28,20 +30,13 @@ set local role project;
 
 
 -- =====================================================================================
--- 1. Настройки и служебный объект
+-- 1. Настройка: касса карт
 -- =====================================================================================
 
-insert into project.places (id, place_type, name_uz, name_ru, name_en, card_discount_percentage, state, moderator_status, user_id)
-select '16eeeeb6-fbdb-4eb3-ba7e-494c287c2feb'::uuid, 'TICKET', 'Easy-trip chegirma kartalari', 'Скидочные карты easy-trip',
-       'Easy-trip discount cards', 0, 0, 'ACCEPTED',
-       (select a.user_id from project.ti_bonus_admins a where a.state = 1 order by a.created_at limit 1)
-where not exists (select 1 from project.places p where p.id = '16eeeeb6-fbdb-4eb3-ba7e-494c287c2feb'::uuid);
-
 insert into project.ti_bonus_settings (code, value, comment)
-values ('card_kassa_id', null,
-        'kassa_id кассы Realsoft, через которую продаются карты (merchant.kassa_id). Пусто — продажа закрыта'),
-       ('card_place_id', '16eeeeb6-fbdb-4eb3-ba7e-494c287c2feb',
-        'Объект, на который записываются платежи за карты (places.id): служебный «Скидочные карты easy-trip»')
+values ('card_kassa_id', '47517466-bed7-4911-8226-3136f47e6b24',
+        'kassa_id кассы Realsoft, через которую продаются карты (merchant.kassa_id): платёж пишется на её мерчанта '
+            || 'и его объект. Пусто — продажа закрыта')
 on conflict (code) do nothing;
 
 
@@ -371,10 +366,12 @@ $$;
 -- 4. Покупка карты из приложения
 -- =====================================================================================
 
--- Заказ карты: платёж на кассу Realsoft в тийинах по курсу ЦБ на сегодня и карта PENDING.
--- Дальше приложение платит через RealPay ровно amount; оплата активирует карту.
+-- Заказ карты: платёж на кассу Realsoft в тийинах по курсу ЦБ на сегодня и карта PENDING. Платёж
+-- записывается на мерчанта кассы и его объект (merchant.place_id). Дальше приложение платит через
+-- RealPay ровно amount; оплата активирует карту.
 -- Незавершённый заказ того же типа за последние 25 минут возвращается снова: двойное нажатие не
--- плодит платежи. reason, если заказа нет: NO_USER, BAD_TYPE, NO_KASSA (касса не настроена), NO_RATE.
+-- плодит платежи. reason, если заказа нет: NO_USER, BAD_TYPE, NO_KASSA (касса не вписана или у неё нет
+-- действующей строки в merchant с объектом), NO_OWNER (у объекта кассы нет владельца), NO_RATE.
 create or replace function project.ti_bonus_app_card_buy(p_user_id uuid, p_code text, p_referrer text default null)
     returns table
             (
@@ -395,7 +392,8 @@ $$
 declare
     v_code  varchar := upper(btrim(coalesce(p_code, '')));
     v_kassa varchar := project.ti_bonus_setting('card_kassa_id');
-    v_place uuid    := project.ti_bonus_try_uuid(project.ti_bonus_setting('card_place_id'));
+    v_place uuid;
+    v_owner uuid;
     v_mid   uuid;
     q       record;
     v_pay   uuid;
@@ -412,10 +410,24 @@ begin
         return;
     end if;
 
-    select m.id into v_mid from project.merchant m where m.kassa_id = v_kassa and m.state = 1;
-    if v_mid is null or v_place is null or not exists (select 1 from project.places p where p.id = v_place) then
+    select m.id, m.place_id, p.user_id
+    into v_mid, v_place, v_owner
+    from project.merchant m
+             join project.places p on p.id = m.place_id
+    where m.kassa_id = v_kassa
+      and m.state = 1
+    order by m.created_at desc nulls last, m.id
+    limit 1;
+    if v_mid is null then
         return query select null::uuid, null::varchar, null::bigint, null::uuid, v_code, null::numeric, null::numeric,
                             null::numeric, null::text, 'NO_KASSA'::varchar;
+        return;
+    end if;
+    -- владельцу объекта боевой триггер notify_trg_payment_success шлёт «Вам поступил платёж», а
+    -- notifications.user_id обязателен: без владельца оплата может упасть уже после списания денег
+    if v_owner is null then
+        return query select null::uuid, null::varchar, null::bigint, null::uuid, v_code, null::numeric, null::numeric,
+                            null::numeric, null::text, 'NO_OWNER'::varchar;
         return;
     end if;
 
@@ -685,17 +697,24 @@ commit;
 -- Проверка после commit (только чтение)
 -- =====================================================================================
 
--- 1. Служебный объект и настройки: объект есть, state = 0, владелец — администратор (owner_set = true);
---    card_place_id = его id, card_kassa_id пусто до создания кассы
-select p.name_ru, p.state, p.place_type, p.user_id is not null as owner_set,
-       (select s.value from project.ti_bonus_settings s where s.code = 'card_place_id') = p.id::text as place_setting_ok,
-       (select s.value from project.ti_bonus_settings s where s.code = 'card_kassa_id') as card_kassa_id
-from project.places p
-where p.id = '16eeeeb6-fbdb-4eb3-ba7e-494c287c2feb';
+-- 1. Касса карт: kassa_ok = true — строка в merchant с объектом есть; owner_set = false — у объекта нет
+--    владельца, покупка отвечает NO_OWNER (что вписать — 00-Обзор.md, «Покупка карты»). spic и package_code
+--    пусто, vat_percent 0 — в чеке коды боевого info и НДС 0.
+select s.value                 as card_kassa_id,
+       m.id is not null        as kassa_ok,
+       m.place_id,
+       p.name_uz               as place_name,
+       p.user_id is not null   as owner_set,
+       m.spic,
+       m.package_code,
+       m.vat_percent
+from project.ti_bonus_settings s
+         left join project.merchant m on m.kassa_id = s.value and m.state = 1
+         left join project.places p on p.id = m.place_id
+where s.code = 'card_kassa_id';
 
--- 2. Покупка без кассы: reason = NO_KASSA (касса ещё не вписана), с неизвестной картой — BAD_TYPE.
---    В транзакции с откатом: если 09 запускают повторно после 10, касса уже вписана и вызов X2 создал бы
---    настоящий заказ — откат его убирает (x2 тогда пусто, так и должно быть).
+-- 2. Покупка: неизвестная карта — BAD_TYPE; X2 — NO_OWNER, пока у объекта кассы нет владельца, потом пусто
+--    (заказ создан). В транзакции с откатом: настоящий заказ здесь не нужен.
 begin;
 select (select b.reason from project.ti_bonus_app_card_buy('00000000-0000-0000-0000-000000000000', 'X2') b) as x2,
        (select b.reason from project.ti_bonus_app_card_buy('00000000-0000-0000-0000-000000000000', 'X7') b) as x7;

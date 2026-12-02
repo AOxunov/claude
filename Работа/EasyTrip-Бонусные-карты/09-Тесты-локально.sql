@@ -86,7 +86,7 @@ create table if not exists auth.pa_auth_users
 \set u4 '00000000-0000-4000-8000-000000000904'
 \set owner '00000000-0000-4000-8000-000000000908'
 \set noid '00000000-0000-4000-8000-0000000009ff'
-\set tp '16eeeeb6-fbdb-4eb3-ba7e-494c287c2feb'
+\set rs_owner '00000000-0000-4000-8000-000000000909'
 
 insert into auth.pa_auth_users (id, username, full_name, mobile_phone)
 values (:'u1', 't9-u1', 'Karimov Aziz', '+998 (90) 111-22-33'),
@@ -97,8 +97,12 @@ values ('HOTEL', 'T9 mehmonxona', 'T9 отель', 10, 1, 'ACCEPTED', :'owner')
 returning id as pl_hotel \gset
 insert into project.merchant (place_id, kassa_id, state, name, tin_or_pinfl)
 values (:'pl_hotel', 'TEST-K9-HOTEL', 1, 'hotel', 123456789);
+-- объект и мерчант Realsoft — как на сервере: FINANCE, без скидки, на модерации, без владельца
+insert into project.places (place_type, name_uz, card_discount_percentage, state, moderator_status, user_id)
+values ('FINANCE', 'T9 REALSOFT', 0, 1, 'CREATED', null)
+returning id as tp \gset
 insert into project.merchant (place_id, kassa_id, state, name, brand_name, tin_or_pinfl, spic, package_code, vat_percent)
-values (null, 'TEST-K9-REALSOFT', 1, 'Realsoft', 'Realsoft', 301234567, '12345678901234567', '7654321', 12);
+values (:'tp', 'TEST-K9-REALSOFT', 1, 'Realsoft', 'Realsoft', 301234567, '12345678901234567', '7654321', 12);
 
 select (now() at time zone 'Asia/Tashkent')::date as today \gset
 insert into project.ti_currency_rates (currency, rate_date, rate, source)
@@ -106,19 +110,23 @@ values ('USD', :'today', 12650.43, 'TEST')
 on conflict (currency, rate_date) do update set rate = excluded.rate;
 
 -- ---------------------------------------------------------------- 1. Что создала миграция
-select ti_bonus_test.ok((select state = 0 and place_type::text = 'TICKET' and card_discount_percentage = 0
-                                    and name_ru = 'Скидочные карты easy-trip'
-                         from project.places where id = :'tp'), 'служебный объект: скрыт (state = 0), без скидки');
-select ti_bonus_test.ok((select user_id is not distinct from (select a.user_id from project.ti_bonus_admins a where a.state = 1
-                                                              order by a.created_at limit 1)
-                         from project.places where id = :'tp'), 'владелец служебного объекта — первый администратор');
-select ti_bonus_test.ok(project.ti_bonus_setting('card_place_id') = :'tp' and project.ti_bonus_setting('card_kassa_id') is null,
-                        'настройки: объект вписан, касса — пусто до её создания');
+select ti_bonus_test.ok(project.ti_bonus_setting('card_kassa_id') = '47517466-bed7-4911-8226-3136f47e6b24'
+                            and not exists (select 1 from project.ti_bonus_settings where code = 'card_place_id')
+                            and not exists (select 1 from project.places where id = '16eeeeb6-fbdb-4eb3-ba7e-494c287c2feb'),
+                        'настройка: касса Realsoft вписана; отдельного объекта и настройки объекта нет');
+update project.ti_bonus_settings set value = null where code = 'card_kassa_id';
 select ti_bonus_test.ok((select reason = 'NO_KASSA' and payment_id is null and code = 'X2'
                          from project.ti_bonus_app_card_buy(:'u1', 'x2')), 'касса не вписана — NO_KASSA, ничего не создано');
-select ti_bonus_test.ok(not exists (select 1 from project.ti_bonus_cards where user_id = :'u1'), 'без кассы заказов нет');
-
+update project.ti_bonus_settings set value = 'TEST-K9-NONE' where code = 'card_kassa_id';
+select ti_bonus_test.ok((select reason = 'NO_KASSA' from project.ti_bonus_app_card_buy(:'u1', 'X2')), 'кассы нет в merchant — NO_KASSA');
 update project.ti_bonus_settings set value = 'TEST-K9-REALSOFT' where code = 'card_kassa_id';
+select ti_bonus_test.ok((select reason = 'NO_OWNER' and payment_id is null and code = 'X2'
+                         from project.ti_bonus_app_card_buy(:'u1', 'X2')), 'у объекта кассы нет владельца — NO_OWNER, ничего не создано');
+select ti_bonus_test.ok(not exists (select 1 from project.ti_bonus_cards where user_id = :'u1')
+                            and not exists (select 1 from project.realpay_transaction where user_id = :'u1'),
+                        'без кассы и без владельца заказов и платежей нет');
+
+update project.places set user_id = :'rs_owner' where id = :'tp';
 
 -- ---------------------------------------------------------------- 2. Разбор времени
 select ti_bonus_test.ok(project.ti_bonus_try_timestamp('2026-12-02 10:00:00') = timestamp '2026-12-02 10:00:00'
@@ -147,6 +155,10 @@ savepoint s1;
 update project.merchant set state = 0 where kassa_id = 'TEST-K9-REALSOFT';
 select ti_bonus_test.ok((select reason = 'NO_KASSA' from project.ti_bonus_app_card_buy(:'u1', 'X2')), 'касса выключена — NO_KASSA');
 rollback to savepoint s1;
+savepoint s1;
+update project.merchant set place_id = null where kassa_id = 'TEST-K9-REALSOFT';
+select ti_bonus_test.ok((select reason = 'NO_KASSA' from project.ti_bonus_app_card_buy(:'u1', 'X2')), 'строка кассы без объекта — NO_KASSA');
+rollback to savepoint s1;
 
 select * from project.ti_bonus_app_card_buy(:'u1', ' x2 ', :'u2') \gset b1_
 select ti_bonus_test.ok(:'b1_kassa_id' = 'TEST-K9-REALSOFT' and :b1_amount = 25300900 and :'b1_code' = 'X2'
@@ -154,7 +166,7 @@ select ti_bonus_test.ok(:'b1_kassa_id' = 'TEST-K9-REALSOFT' and :b1_amount = 253
                         'покупка X2: 25 300 900 тийинов = 253 009 сум, касса Realsoft');
 select ti_bonus_test.ok((select t.user_id = :'u1' and t.place_id = :'tp' and t.status = 'NEW' and t.amount = 25300900 and t.state = 1
                                     and t.merchant_id = (select m.id from project.merchant m where m.kassa_id = 'TEST-K9-REALSOFT')
-                         from project.realpay_transaction t where t.id = :'b1_payment_id'), 'платёж: пользователь, служебный объект, мерчант Realsoft');
+                         from project.realpay_transaction t where t.id = :'b1_payment_id'), 'платёж: пользователь, объект и мерчант кассы Realsoft');
 select ti_bonus_test.ok((select c.id = :'b1_card_id' and c.status = 'PENDING' and c.referrer_user_id = :'u2' and c.pay_amount = 253009
                          from project.ti_bonus_cards c where c.payment_id = :'b1_payment_id'), 'карта PENDING, кто привёл — сохранён');
 select ti_bonus_test.ok((select payment_id = :'b1_payment_id' and card_id = :'b1_card_id' and amount = 25300900 and reason is null

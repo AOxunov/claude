@@ -102,8 +102,9 @@ header = f"""-- ================================================================
 -- Покупка в приложении:
 --   1. GET  v1/ti/bonus/card-types — цена (P03).
 --   2. POST v1/ti/bonus/card/buy (code: X2 / X5 / X10, referrer_id — кто привёл, необязательно):
---      payment_id, kassa_id и amount (тийины). reason не пустой — заказа нет: NO_KASSA (касса не
---      вписана в ti_bonus_settings.card_kassa_id), NO_RATE, BAD_TYPE, NO_USER.
+--      payment_id, kassa_id и amount (тийины). reason не пустой — заказа нет: NO_KASSA (касса карт не
+--      вписана или у неё нет строки в merchant с объектом), NO_OWNER (у объекта кассы нет владельца),
+--      NO_RATE, BAD_TYPE, NO_USER.
 --   3. RealPay SDK: kassa_id, payment_id и ровно amount.
 --   4. RealPay вызывает v1/ti/real-pay/callback/* (адрес кассы Realsoft): SUCCESS активирует карту.
 --   5. GET  v1/ti/bonus/my-cards — карта с номером (P03).
