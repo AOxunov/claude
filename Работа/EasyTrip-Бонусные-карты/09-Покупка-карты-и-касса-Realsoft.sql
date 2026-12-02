@@ -16,8 +16,8 @@
 -- Запуск: база microservice, весь файл одним прогоном (DataGrip: консоль на microservice,
 -- Ctrl+A, Ctrl+Enter). Скрипт сам переходит на роль project. Нужны 01, 07, 08.
 --
--- Когда касса Realsoft создана — вписать её kassa_id (из ответа RealPay или merchant.kassa_id):
---   update project.ti_bonus_settings set value = '<kassa_id>', updated_at = now() where code = 'card_kassa_id';
+-- Когда касса Realsoft создана — миграция 10 (10-Касса-Realsoft-строка-merchant.sql): строка кассы
+-- в merchant (её нет — касса создана в кабинете RealPay) и kassa_id в ti_bonus_settings.card_kassa_id.
 -- До этого покупка отвечает NO_KASSA и ничего не создаёт.
 -- Реквизиты кассы в RealPay: вход — payment_id; выход для info — product_name, для payment — payment_status.
 -- =====================================================================================
@@ -693,9 +693,13 @@ select p.name_ru, p.state, p.place_type, p.user_id is not null as owner_set,
 from project.places p
 where p.id = '16eeeeb6-fbdb-4eb3-ba7e-494c287c2feb';
 
--- 2. Покупка без кассы: reason = NO_KASSA (касса ещё не вписана), с неизвестной картой — BAD_TYPE
+-- 2. Покупка без кассы: reason = NO_KASSA (касса ещё не вписана), с неизвестной картой — BAD_TYPE.
+--    В транзакции с откатом: если 09 запускают повторно после 10, касса уже вписана и вызов X2 создал бы
+--    настоящий заказ — откат его убирает (x2 тогда пусто, так и должно быть).
+begin;
 select (select b.reason from project.ti_bonus_app_card_buy('00000000-0000-0000-0000-000000000000', 'X2') b) as x2,
        (select b.reason from project.ti_bonus_app_card_buy('00000000-0000-0000-0000-000000000000', 'X7') b) as x7;
+rollback;
 
 -- 3. Функции на месте и принадлежат project (ожидается 12 строк, у всех owner = project)
 select p.proname, pg_get_userbyid(p.proowner) as owner
