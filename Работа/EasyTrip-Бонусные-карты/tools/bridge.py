@@ -10,8 +10,11 @@
 """
 import http.server
 import json
+import os
 import sys
 import urllib.parse
+
+SDK_PATHS = ('v1/real-pay/auth/sdk', 'v1/ti/real-pay/auth/sdk')
 
 emu_path, work, user_id, port = sys.argv[1:5]
 db_pl = sys.argv[5] if len(sys.argv) > 5 else 'pl_check'
@@ -63,6 +66,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         auth = self.headers.get('Authorization')
         raw = self.rfile.read(int(self.headers.get('Content-Length') or 0))
         print(self.command, path, u.query, 'auth ok' if auth == TOKEN else 'auth ' + repr(auth), flush=True)
+        if self.command == 'POST' and path in SDK_PATHS:
+            # вход в RealPay мост не делает: подставной токен или, с BRIDGE_NO_RS_TOKEN=1, отказ, как без входа Realsoft
+            if auth != TOKEN:
+                return self.reply(401, 'нет токена')
+            if path == 'v1/ti/real-pay/auth/sdk' and os.environ.get('BRIDGE_NO_RS_TOKEN') == '1':
+                return self.reply(400, 'Realsoft kassasi uchun RealPay tokeni olinmadi')
+            return self.reply(200, None, 'eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE5MDAwMDAwMDB9.local-signature')
         if (self.command, path) not in eps:
             return self.reply(404, 'нет такого адреса')
         if auth != TOKEN:

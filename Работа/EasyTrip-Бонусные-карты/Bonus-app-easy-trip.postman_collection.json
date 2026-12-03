@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "easy-trip — бонусные карты, приложение",
-    "description": "Проверка API приложения бонусных карт на сервере easy-trip. Ничего не пишет.\n\n1. Вкладка Variables этой коллекции: вписать в et_token свой токен easy-trip. Значение остаётся только на этом компьютере, кнопку Share не нажимать.\n2. Запустить коллекцию целиком (Run).\n\nОжидаемые ответы — 00-Обзор.md, «Проверка на сервере». Генерирует tools/gen_postman.py.",
+    "description": "Проверка API приложения бонусных карт на сервере easy-trip. В базу ничего не пишет; 09 и 10 входят в RealPay и кешируют токен — как приложение перед оплатой.\n\n1. Вкладка Variables этой коллекции: вписать в et_token свой токен easy-trip. Значение остаётся только на этом компьютере, кнопку Share не нажимать.\n2. Запустить коллекцию целиком (Run). 08 и 10 работают только после 09 и P04.\n3. Токены SDK из ответов 09 и 10 никуда не пересылать.\n\nОжидаемые ответы — 00-Обзор.md, «Проверка на сервере». Генерирует tools/gen_postman.py.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -326,7 +326,7 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base}}/v1/ti/bonus/discount?place_id=00000000-0000-0000-0000-000000000000&amount=60000000",
+          "raw": "{{base}}/v1/ti/bonus/discount?place_id=ffffffff-ffff-4fff-bfff-ffffffffffff&amount=60000000",
           "host": [
             "{{base}}"
           ],
@@ -339,7 +339,7 @@
           "query": [
             {
               "key": "place_id",
-              "value": "00000000-0000-0000-0000-000000000000"
+              "value": "ffffffff-ffff-4fff-bfff-ffffffffffff"
             },
             {
               "key": "amount",
@@ -383,7 +383,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"payment_id\": \"00000000-0000-0000-0000-000000000000\"\n}",
+          "raw": "{\n  \"payment_id\": \"ffffffff-ffff-4fff-bfff-ffffffffffff\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -460,6 +460,119 @@
           ]
         },
         "description": "Заказ несуществующей карты X7: BAD_TYPE, в базу ничего не пишется. Есть эндпоинт и миграция 09."
+      }
+    },
+    {
+      "name": "09 auth/sdk — вход SDK для касс объектов",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null;",
+              "try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+              "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+              "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    const isJwt = typeof d === \"string\" && d.split(\".\").length === 3;",
+              "    pm.test(\"токен есть\" + (isJwt ? \" (длина \" + d.length + \")\" : \": в data не токен — смотрите стадии v1/real-pay/token\"),",
+              "        () => pm.expect(isJwt).to.eql(true));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base}}/v1/real-pay/auth/sdk",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "real-pay",
+            "auth",
+            "sdk"
+          ]
+        },
+        "description": "Обычная оплата в приложении: токен RealPay SDK (EasyTrip_admin2 из v1/real-pay/token). Должен приходить, как до try/catch в стадиях. Токен из ответа никуда не пересылать."
+      }
+    },
+    {
+      "name": "10 ti auth/sdk — вход SDK кассы Realsoft",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null;",
+              "try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+              "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+              "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    const isJwt = typeof d === \"string\" && d.split(\".\").length === 3;",
+              "    pm.test(\"токен есть\" + (isJwt ? \" (длина \" + d.length + \")\" : \": в data не токен — смотрите стадии v1/real-pay/token\"),",
+              "        () => pm.expect(isJwt).to.eql(true));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base}}/v1/ti/real-pay/auth/sdk",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "real-pay",
+            "auth",
+            "sdk"
+          ]
+        },
+        "description": "Покупка карты: токен RealPay SDK кассы Realsoft (EasyTrip_admin3 из v1/real-pay/token). Нужен P04. Ответ 400 «Realsoft kassasi uchun RealPay tokeni olinmadi» — логин Realsoft не входит: проверьте стадию EasyTrip_admin3 и активацию кассы. Токен из ответа никуда не пересылать."
       }
     }
   ]

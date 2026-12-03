@@ -171,7 +171,23 @@ admin = {
 }
 
 API = 'v1/ti/bonus/'
-NOID = '00000000-0000-0000-0000-000000000000'
+# Заведомо несуществующий id. Нулевой не годится: с 02.12.2026 это id объекта и мерчанта Realsoft.
+NOID = 'ffffffff-ffff-4fff-bfff-ffffffffffff'
+
+
+def post_path(name, path, desc, tests):
+    """POST по полному пути (не из API), без тела."""
+    item = post(name, '', desc, {}, tests)
+    item['request']['url'] = url(path)
+    return item
+
+
+# Токен RealPay SDK: в data строка из трёх частей через точку. Сам токен в названия проверок не попадает.
+SDK_TOKEN = [
+    'const isJwt = typeof d === "string" && d.split(".").length === 3;',
+    'pm.test("токен есть" + (isJwt ? " (длина " + d.length + ")" : ": в data не токен — смотрите стадии v1/real-pay/token"),',
+    '    () => pm.expect(isJwt).to.eql(true));',
+]
 
 app = [
     get('01 card-types — типы карт', 'card-types',
@@ -221,16 +237,27 @@ app = [
          {'code': 'X7'},
          ['pm.test("причина: " + d.reason, () => pm.expect(d.reason).to.eql("BAD_TYPE"));',
           'pm.test("заказа нет", () => pm.expect(d.payment_id === null || d.payment_id === undefined).to.eql(true));']),
+    post_path('09 auth/sdk — вход SDK для касс объектов', 'v1/real-pay/auth/sdk',
+              'Обычная оплата в приложении: токен RealPay SDK (EasyTrip_admin2 из v1/real-pay/token). Должен '
+              'приходить, как до try/catch в стадиях. Токен из ответа никуда не пересылать.',
+              SDK_TOKEN),
+    post_path('10 ti auth/sdk — вход SDK кассы Realsoft', 'v1/ti/real-pay/auth/sdk',
+              'Покупка карты: токен RealPay SDK кассы Realsoft (EasyTrip_admin3 из v1/real-pay/token). Нужен P04. '
+              'Ответ 400 «Realsoft kassasi uchun RealPay tokeni olinmadi» — логин Realsoft не входит: проверьте '
+              'стадию EasyTrip_admin3 и активацию кассы. Токен из ответа никуда не пересылать.',
+              SDK_TOKEN),
 ]
 
 app_collection = {
     'info': {
         'name': 'easy-trip — бонусные карты, приложение',
         'description': (
-            'Проверка API приложения бонусных карт на сервере easy-trip. Ничего не пишет.\n\n'
+            'Проверка API приложения бонусных карт на сервере easy-trip. В базу ничего не пишет; 09 и 10 входят '
+            'в RealPay и кешируют токен — как приложение перед оплатой.\n\n'
             '1. Вкладка Variables этой коллекции: вписать в et_token свой токен easy-trip. Значение остаётся '
             'только на этом компьютере, кнопку Share не нажимать.\n'
-            '2. Запустить коллекцию целиком (Run).\n\n'
+            '2. Запустить коллекцию целиком (Run). 08 и 10 работают только после 09 и P04.\n'
+            '3. Токены SDK из ответов 09 и 10 никуда не пересылать.\n\n'
             'Ожидаемые ответы — 00-Обзор.md, «Проверка на сервере». Генерирует tools/gen_postman.py.'),
         'schema': 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
     },
