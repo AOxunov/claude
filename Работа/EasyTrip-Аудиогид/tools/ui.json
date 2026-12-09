@@ -21,8 +21,8 @@
   "notFound": "Жой топилмади",
   "noseek": "Ҳозир аудиони ўтказиб бўлмайди",
   "fallback": "Бу жой ҳали ўзбек тилида ёзиб олинмаган. Эшиттирилмоқда: {b}.",
-  "legacyTitle": "2010 йилги ёзувлар",
-  "legacyLead": "2010 йилги аудиогид овози ва матни — фақат инглиз тилида.",
+  "legacyTitle": "Шунингдек",
+  "legacyLead": "Бу жойлар ҳозирча фақат инглиз тилида овозлаштирилган.",
   "legacyNote": "Бу 2010 йилги ёзув фақат инглиз тилида мавжуд."
  },
  "la": {
@@ -46,8 +46,8 @@
   "notFound": "Joy topilmadi",
   "noseek": "Hozir audioni o‘tkazib bo‘lmaydi",
   "fallback": "Bu joy hali o‘zbek tilida yozib olinmagan. Eshittirilmoqda: {b}.",
-  "legacyTitle": "2010-yilgi yozuvlar",
-  "legacyLead": "2010-yilgi audiogid ovozi va matni — faqat ingliz tilida.",
+  "legacyTitle": "Shuningdek",
+  "legacyLead": "Bu joylar hozircha faqat ingliz tilida ovozlashtirilgan.",
   "legacyNote": "Bu 2010-yilgi yozuv faqat ingliz tilida mavjud."
  },
  "ru": {
@@ -71,8 +71,8 @@
   "notFound": "Место не найдено",
   "noseek": "Перемотка сейчас недоступна",
   "fallback": "На этом языке записи пока нет. Звучит: {b}.",
-  "legacyTitle": "Записи 2010 года",
-  "legacyLead": "Озвучка и текст аудиогида 2010 года — только на английском.",
+  "legacyTitle": "А также",
+  "legacyLead": "Эти места пока озвучены только на английском.",
   "legacyNote": "Эта запись 2010 года есть только на английском."
  },
  "en": {
@@ -96,8 +96,8 @@
   "notFound": "Place not found",
   "noseek": "Seeking is not available right now",
   "fallback": "Not yet recorded in this language. Playing: {b}.",
-  "legacyTitle": "Recordings from 2010",
-  "legacyLead": "Narration and text from the 2010 audio guide, in English only.",
+  "legacyTitle": "Also worth a visit",
+  "legacyLead": "These places are narrated in English only for now.",
   "legacyNote": "This 2010 recording is available in English only."
  },
  "ar": {
@@ -122,8 +122,8 @@
   "notFound": "المكان غير موجود",
   "noseek": "لا يمكن التنقل داخل التسجيل حاليًا",
   "fallback": "لا يتوفر تسجيل بهذه اللغة بعد. لغة التشغيل: {b}.",
-  "legacyTitle": "تسجيلات عام 2010",
-  "legacyLead": "التعليق الصوتي والنص من الدليل الصوتي لعام 2010، بالإنجليزية فقط.",
+  "legacyTitle": "وأيضًا",
+  "legacyLead": "هذه الأماكن متوفرة حاليًا بالإنجليزية فقط.",
   "legacyNote": "هذا التسجيل من عام 2010 متاح بالإنجليزية فقط."
  },
  "zh": {
@@ -147,8 +147,8 @@
   "notFound": "未找到该景点",
   "noseek": "暂时无法调整播放进度",
   "fallback": "该语言的录音暂未提供，当前播放：{b}。",
-  "legacyTitle": "2010 年录音",
-  "legacyLead": "2010 年版语音导览的解说和文本，仅有英文。",
+  "legacyTitle": "此外",
+  "legacyLead": "这些景点目前仅提供英文解说。",
   "legacyNote": "这段 2010 年的录音仅有英文版。"
  },
  "ja": {
@@ -172,8 +172,8 @@
   "notFound": "スポットが見つかりません",
   "noseek": "現在、再生位置を移動できません",
   "fallback": "この言語の音声はまだありません。再生中の言語：{b}",
-  "legacyTitle": "2010年の録音",
-  "legacyLead": "2010年版音声ガイドのナレーションとテキスト（英語のみ）。",
+  "legacyTitle": "このほかにも",
+  "legacyLead": "これらのスポットは現在、英語の解説のみです。",
   "legacyNote": "この2010年の録音は英語のみです。"
  },
  "de": {
@@ -197,8 +197,8 @@
   "notFound": "Ort nicht gefunden",
   "noseek": "Spulen ist gerade nicht möglich",
   "fallback": "In dieser Sprache gibt es noch keine Aufnahme. Wiedergabe auf: {b}.",
-  "legacyTitle": "Aufnahmen von 2010",
-  "legacyLead": "Sprechertext und Aufnahme des Audioguides von 2010 – nur auf Englisch.",
+  "legacyTitle": "Außerdem",
+  "legacyLead": "Diese Orte gibt es vorerst nur auf Englisch.",
   "legacyNote": "Diese Aufnahme von 2010 gibt es nur auf Englisch."
  },
  "fr": {
@@ -222,8 +222,8 @@
   "notFound": "Lieu introuvable",
   "noseek": "Impossible de se déplacer dans l’enregistrement pour le moment",
   "fallback": "Pas encore d’enregistrement dans cette langue. Lecture en : {b}.",
-  "legacyTitle": "Enregistrements de 2010",
-  "legacyLead": "Commentaire et texte de l’audioguide de 2010, en anglais uniquement.",
+  "legacyTitle": "Et aussi",
+  "legacyLead": "Ces lieux sont pour l’instant commentés uniquement en anglais.",
   "legacyNote": "Cet enregistrement de 2010 n’existe qu’en anglais."
  },
  "it": {
@@ -247,8 +247,8 @@
   "notFound": "Luogo non trovato",
   "noseek": "Al momento non è possibile spostarsi nell’audio",
   "fallback": "Non c’è ancora una registrazione in questa lingua. In riproduzione: {b}.",
-  "legacyTitle": "Registrazioni del 2010",
-  "legacyLead": "Narrazione e testo dell’audioguida del 2010, solo in inglese.",
+  "legacyTitle": "E inoltre",
+  "legacyLead": "Per ora questi luoghi sono narrati solo in inglese.",
   "legacyNote": "Questa registrazione del 2010 è disponibile solo in inglese."
  },
  "es": {
@@ -272,8 +272,8 @@
   "notFound": "Lugar no encontrado",
   "noseek": "Ahora mismo no se puede avanzar ni retroceder",
   "fallback": "Aún no hay grabación en este idioma. Se reproduce en: {b}.",
-  "legacyTitle": "Grabaciones de 2010",
-  "legacyLead": "Narración y texto de la audioguía de 2010, solo en inglés.",
+  "legacyTitle": "Y además",
+  "legacyLead": "Por ahora, estos lugares solo están narrados en inglés.",
   "legacyNote": "Esta grabación de 2010 solo está disponible en inglés."
  }
 }
