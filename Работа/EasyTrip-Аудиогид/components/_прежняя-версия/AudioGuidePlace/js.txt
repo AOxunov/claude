@@ -1,0 +1,447 @@
+{
+  props: {
+    // Слаг места. Пусто — берём из ?place= у роутера (см. currentPlace).
+    placeId:   { type: String, default: '' },
+    dataBase:  { type: String, default: '/store/api/v1/file/audio-gid/data' },
+    imageBase: { type: String, default: '/store/api/v1/file/audio-gid/images' },
+    audioBase: { type: String, default: '/store/api/v1/file/audio-gid/audio' },
+    // В данных кадры названы .jpg, на выкладке лежат .webp
+    imageExt:  { type: String, default: '.webp' }
+  },
+
+  data() {
+    // Ключей гида в платформенном справочнике нет, поэтому свой словарь —
+    // обходной путь из п.6 справочника.
+    const TEXTS = {
+      uz: {
+        kicker: 'Buxoro bo‘ylab audiogid', listen: 'Tinglash', pause: 'Pauza',
+        photos: 'ta foto', hint: 'ko‘chirish uchun xatboshini bosing',
+        back: 'Joriy joyga', seekTo: 'Shu vaqtga o‘tish:',
+        progress: 'Audio bo‘yicha o‘tish',
+        loading: 'Yuklanmoqda…', error: 'Ma’lumotni yuklab bo‘lmadi',
+        noseek: 'Server audioni qismlarga bo‘lib bermayapti — o‘tish ishlamaydi'
+      },
+      ru: {
+        kicker: 'Аудиогид по Бухаре', listen: 'Слушать', pause: 'Пауза',
+        photos: 'фото', hint: 'нажмите на абзац, чтобы перемотать',
+        back: 'К текущему месту', seekTo: 'Перемотать к',
+        progress: 'Перемотка аудио',
+        loading: 'Загрузка…', error: 'Не удалось загрузить данные',
+        noseek: 'Сервер отдаёт аудио без Accept-Ranges — перемотка недоступна'
+      },
+      en: {
+        kicker: 'Bukhara audio guide', listen: 'Listen', pause: 'Pause',
+        photos: 'photos', hint: 'tap a paragraph to jump there',
+        back: 'Back to playback', seekTo: 'Jump to',
+        progress: 'Seek audio',
+        loading: 'Loading…', error: 'Could not load the data',
+        noseek: 'Server serves audio without Accept-Ranges — seeking is disabled'
+      }
+    };
+
+    let locale = 'uz';
+    try {
+      locale = localStorage.getItem('platon_locale') || 'uz';
+    } catch (e) { /* приватный режим — молча остаёмся на умолчании */ }
+
+    return {
+      TEXTS: Object.freeze(TEXTS),
+      locale: locale,
+      fallbackPlace: '',
+
+      // Загруженный place кладём сюда уже замороженным, см. load()
+      place: null,
+      loading: false,
+      failed: false,
+
+      currentTime: 0,
+      duration: 0,
+      playing: false,
+      seekBlocked: false,
+      // Ведём ли страницу за диктором. Пользователь всегда главнее: первое же
+      // его движение выключает слежение и показывает кнопку возврата.
+      following: true
+    };
+  },
+
+  computed: {
+    // Проп важнее адреса: если платформа умеет передавать id — её право.
+    // Место из адреса: у роутера спрашиваем напрямую, иначе смотрим сами.
+    currentPlace() {
+      const r = this.$route;
+      if (r && r.query) return r.query.place || '';
+      return this.fallbackPlace;
+    },
+
+    activePlace() {
+      return this.placeId || this.currentPlace;
+    },
+
+    t() {
+      return this.TEXTS[this.locale] || this.TEXTS.uz;
+    },
+    segments() {
+      return this.place ? this.place.segments : [];
+    },
+    activeIndex() {
+      return this.segmentAt(this.segments, this.currentTime);
+    },
+    activeWord() {
+      const seg = this.segments[this.activeIndex];
+      return seg ? this.wordAt(seg.words, this.currentTime) : -1;
+    },
+    // Кадр показывается в тот момент, который записан у него самого.
+    // Раньше кадры привязывались к сегментам речи и раскладывались равномерно
+    // внутри сегмента — из-за этого 264 кадра из 546 уезжали больше чем на три
+    // секунды, а худшие почти на двадцать. Сегменты отвечают только за текст.
+    slideIndex() {
+      const sl = this.place ? this.place.slides : null;
+      if (!sl || !sl.length) return -1;
+      let lo = 0, hi = sl.length - 1, res = 0;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (sl[mid].at <= this.currentTime) { res = mid; lo = mid + 1; }
+        else hi = mid - 1;
+      }
+      return res;                      // до первой метки держим первый кадр
+    },
+
+    currentImage() {
+      const sl = this.place ? this.place.slides : null;
+      if (!sl || !sl.length || this.slideIndex < 0) return null;
+      return this.imgUrl(sl[this.slideIndex].image);
+    },
+    audioSrc() {
+      return this.audioBase + '/' + this.activePlace + '.mp3';
+    },
+    progressPct() {
+      return this.duration ? (this.currentTime / this.duration) * 100 : 0;
+    },
+    ariaMax() { return Math.round(this.duration); },
+    ariaNow() { return Math.round(this.currentTime); }
+  },
+
+  watch: {
+    // Проп может прийти после монтирования — одного mounted мало (п.5)
+    activePlace() { this.place = null; this.load(); },
+
+    activeIndex(i) {
+      if (this.following) this.scrollToSegment(i);
+    },
+
+    slideIndex(i) { this.preloadAround(i); }
+  },
+
+  mounted() {
+    this.fallbackPlace = this.readUrlPlace();
+    window.addEventListener('popstate', this.onNav);
+    window.addEventListener('audioguide:nav', this.onNav);
+    // Отцепляемся по жесту пользователя, а не по событию scroll: scroll
+    // стреляет и от нашей собственной анимации, отличить надёжно нельзя.
+    // Собственная прокрутка идёт через window.scrollTo и wheel не порождает.
+    window.addEventListener('wheel', this.onIntent, { passive: true });
+    window.addEventListener('touchmove', this.onIntent, { passive: true });
+    document.addEventListener('visibilitychange', this.onVisibility);
+    this.load();
+  },
+
+  beforeDestroy() {
+    window.removeEventListener('popstate', this.onNav);
+    window.removeEventListener('audioguide:nav', this.onNav);
+    window.removeEventListener('wheel', this.onIntent);
+    window.removeEventListener('touchmove', this.onIntent);
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    this.stopTicking();
+    if (this._scrollFallback) clearTimeout(this._scrollFallback);
+    if (this._seekCheck) clearTimeout(this._seekCheck);
+    this._scrollToken = (this._scrollToken || 0) + 1;   // гасим анимацию прокрутки
+    const a = this.$refs.audio;
+    if (a && !a.paused) a.pause();
+  },
+
+  methods: {
+
+    // ---------- навигация ----------
+    // Платформа — SPA на Vue Router, адресом владеет он. Поэтому место читаем
+    // из $route (он реактивен, перерисовка произойдёт сама), а уходим на место
+    // через $router.push.
+    //
+    // Прямой history.pushState здесь не работает: роутер о нём не узнаёт, его
+    // currentRoute.query остаётся пустым — именно из-за этого клик по карточке
+    // ничего не давал. Заодно $router.resolve строит ссылку в том режиме,
+    // который включён у роутера (hash или history), а не наугад.
+    //
+    // Ветка без роутера нужна только автономному стенду.
+    readUrlPlace() {
+      try {
+        const m = String(window.location.search || '').match(/[?&]place=([^&#]+)/);
+        return m ? decodeURIComponent(m[1]) : '';
+      } catch (e) { return ''; }
+    },
+
+    onNav() { this.fallbackPlace = this.readUrlPlace(); },
+
+    // ---------- загрузка ----------
+
+    // Хранилище отдаёт файлы с Cache-Control: no-store — браузеру кэшировать
+    // запрещено, и повлиять на это нельзя. Поэтому разобранный json держим в
+    // памяти вкладки сами: иначе переход «список -> место -> назад -> место»
+    // каждый раз ходит на сервер. Кэш общий на все экземпляры, отсюда window.
+    fetchJson(url) {
+      const box = (window.__audioGuideJson = window.__audioGuideJson || {});
+      if (box[url]) return Promise.resolve(box[url]);
+      return fetch(url)
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(d => { box[url] = Object.freeze(d); return box[url]; });
+    },
+
+    load() {
+      const id = this.activePlace;
+      if (!id) return;
+      this.loading = true;
+      this.failed = false;
+
+      // Токен запроса: при быстром переключении мест ответ на предыдущее
+      // может прийти позже — тогда он бы затёр уже открытое место.
+      const token = (this._loadToken = (this._loadToken || 0) + 1);
+
+      this.fetchJson(this.dataBase + '/' + id + '.json')
+        .then(data => {
+          if (token !== this._loadToken) return;
+          // 334 сегмента и 5885 слов в реактивности не нужны: данные
+          // константные. Заморозка отсекает наблюдение всего поддерева (п.4.2).
+          this.place = data;
+          this.duration = (data.audio && data.audio.seconds) || 0;
+          this.currentTime = 0;
+          this.following = true;
+          this.seekBlocked = false;
+          this.loading = false;
+          this.preloadAround(0);
+        })
+        .catch(() => {
+          if (token !== this._loadToken) return;
+          this.loading = false;
+          this.failed = true;
+        });
+    },
+
+    // ---------- синхронизация ----------
+
+    // Последний сегмент, который уже начался. Между сегментами бывают дыры —
+    // вступительная музыка, паузы диктора; берём начавшийся, иначе текст гаснет.
+    segmentAt(segments, t) {
+      if (!segments || !segments.length) return -1;
+      let lo = 0, hi = segments.length - 1, res = 0;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (segments[mid].start <= t) { res = mid; lo = mid + 1; }
+        else hi = mid - 1;
+      }
+      return res;
+    },
+
+    wordAt(words, t) {
+      if (!words || !words.length || t < words[0].s) return -1;
+      let lo = 0, hi = words.length - 1, res = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (words[mid].s <= t) { res = mid; lo = mid + 1; }
+        else hi = mid - 1;
+      }
+      return res;
+    },
+
+    imgUrl(name) {
+      return this.imageBase + '/' + this.activePlace + '-' +
+        name.replace(/\.jpe?g$/i, this.imageExt);
+    },
+
+    fmt(sec) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return m + ':' + (s < 10 ? '0' : '') + s;
+    },
+
+    // ---------- управление ----------
+
+    toggle() {
+      const a = this.$refs.audio;
+      if (!a) return;
+      if (a.paused) {
+        this.following = true;          // нажал play — снова ведём за собой
+        const p = a.play();
+        if (p && p.catch) p.catch(() => {});   // автоплей может быть отклонён
+      } else {
+        a.pause();
+      }
+    },
+
+    seek(t) {
+      const a = this.$refs.audio;
+      if (!a) return;
+      a.currentTime = t;
+      this.currentTime = t;
+      this.following = true;
+      this.scrollToSegment(this.segmentAt(this.segments, t));
+
+      // Если сервер раздаёт mp3 без Accept-Ranges, браузер считает поток
+      // неперематываемым и молча откатывает currentTime в начало. Ошибки при
+      // этом нет нигде — проверяем результат и говорим вслух.
+      if (this._seekCheck) clearTimeout(this._seekCheck);
+      this._seekCheck = setTimeout(() => {
+        const cur = this.$refs.audio;
+        if (!cur) return;
+        if (t > 1 && Math.abs(cur.currentTime - t) > 5) this.seekBlocked = true;
+      }, 700);
+    },
+
+    nudge(delta) {
+      this.seek(Math.max(0, Math.min(this.currentTime + delta, this.duration)));
+    },
+
+    scrub(e) {
+      const el = this.$refs.progress;
+      if (!el || !this.duration) return;
+      const r = el.getBoundingClientRect();
+      this.seek(((e.clientX - r.left) / r.width) * this.duration);
+    },
+
+    resume() {
+      this.following = true;
+      this.scrollToSegment(this.activeIndex);
+    },
+
+    // ---------- прокрутка ----------
+
+    scrollToSegment(i) {
+      const flow = this.$refs.flow;
+      const el = flow && flow.children[i];
+      if (el) this.scrollPageTo(el);
+    },
+
+    // Страница платформы прокручивается не окном, а своим контейнером
+    // (.platon-body с overflow: scroll). window.scrollTo по нему не работает —
+    // поэтому ищем ближайшего прокручиваемого предка и двигаем его.
+    scrollBox() {
+      let el = this.$el && this.$el.parentElement;
+      while (el && el !== document.body && el !== document.documentElement) {
+        const s = getComputedStyle(el);
+        if (/(auto|scroll|overlay)/.test(s.overflowY) &&
+            el.scrollHeight > el.clientHeight + 4) return el;
+        el = el.parentElement;
+      }
+      return null;                       // прокручивает само окно
+    },
+
+    // Своя анимация: behavior:'smooth' в части окружений молча не работает,
+    // а offsetTop врёт внутри таблиц — считаем через getBoundingClientRect
+    // (пп. 7.1 и 7.2 справочника).
+    scrollPageTo(el) {
+      const doc = document.documentElement;
+      const box = this.scrollBox();
+      const start = box ? box.scrollTop : (window.pageYOffset || doc.scrollTop || 0);
+      const viewH = box ? box.clientHeight : window.innerHeight;
+      const maxY = Math.max(0, box ? box.scrollHeight - box.clientHeight
+                                   : doc.scrollHeight - window.innerHeight);
+      const boxTop = box ? box.getBoundingClientRect().top : 0;
+      const rect = el.getBoundingClientRect();
+      const target = Math.max(0, Math.min(
+        start + (rect.top - boxTop) - (viewH / 2) + (rect.height / 2), maxY));
+      const dist = target - start;
+
+      const put = function (y) { if (box) box.scrollTop = y; else window.scrollTo(0, y); };
+      const now = function () {
+        return box ? box.scrollTop : (window.pageYOffset || doc.scrollTop || 0);
+      };
+
+      this._scrollToken = (this._scrollToken || 0) + 1;
+      const token = this._scrollToken;
+      if (this._scrollFallback) clearTimeout(this._scrollFallback);
+
+      const reduce = window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // на скрытой вкладке requestAnimationFrame не вызывается
+      if (reduce || document.hidden || Math.abs(dist) < 4 || !window.requestAnimationFrame) {
+        put(target);
+        return;
+      }
+
+      const t0 = Date.now();
+      const dur = 420;
+      const step = () => {
+        if (token !== this._scrollToken) return;
+        const p = Math.min(1, (Date.now() - t0) / dur);
+        const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        put(start + dist * e);
+        if (p < 1) window.requestAnimationFrame(step);
+      };
+      window.requestAnimationFrame(step);
+
+      // если rAF так и не тикнул — доводим сами
+      this._scrollFallback = window.setTimeout(() => {
+        if (token !== this._scrollToken) return;
+        if (Math.abs(now() - target) > 2) put(target);
+      }, dur + 120);
+    },
+
+    // ---------- события ----------
+
+    onIntent() {
+      if (this.playing && this.following) this.following = false;
+      // гасим свою анимацию, чтобы не тянуть страницу против пользователя
+      this._scrollToken = (this._scrollToken || 0) + 1;
+    },
+
+    onVisibility() {
+      const a = this.$refs.audio;
+      if (!document.hidden && a) {
+        this.currentTime = a.currentTime;   // пока вкладка скрыта, rAF не тикал
+        if (this.playing) this.startTicking();
+      }
+    },
+
+    onMeta(e) { this.duration = e.target.duration || this.duration; },
+
+    // timeupdate стреляет 4 раза в секунду — для подсветки слов рвано.
+    // Пока играет, идём по rAF; timeupdate оставляем для перемоток на паузе.
+    onTimeUpdate(e) {
+      // На скрытой вкладке rAF не вызывается, а timeupdate продолжает идти —
+      // иначе после возврата состояние оставалось бы протухшим до первого тика.
+      if (!this.playing || document.hidden) this.currentTime = e.target.currentTime;
+    },
+
+    onPlay() { this.playing = true; this.startTicking(); },
+    onPause() { this.playing = false; this.stopTicking(); },
+
+    startTicking() {
+      this.stopTicking();
+      if (!window.requestAnimationFrame) return;
+      const tick = () => {
+        if (!this.playing) return;
+        const a = this.$refs.audio;
+        if (a) this.currentTime = a.currentTime;
+        this._raf = window.requestAnimationFrame(tick);
+      };
+      this._raf = window.requestAnimationFrame(tick);
+    },
+
+    stopTicking() {
+      if (this._raf) {
+        window.cancelAnimationFrame(this._raf);
+        this._raf = null;
+      }
+    },
+
+    // Соседние кадры тянем заранее, иначе при смене мигнёт пустотой
+    preloadAround(i) {
+      const sl = this.place ? this.place.slides : null;
+      if (!sl) return;
+      for (let k = Math.max(0, i); k <= i + 3 && k < sl.length; k++) {
+        const im = new Image();
+        im.src = this.imgUrl(sl[k].image);
+      }
+    }
+  }
+}

@@ -1,0 +1,415 @@
+/* AudioGuidePlace — префикс agp-, все правила под корневым классом.
+   Переменные на .agp-root, а не на :root: css в конструкторе глобальный. */
+
+.agp-root {
+  --agp-bg: #fbf8f3;
+  --agp-ink: #1e1a16;
+  --agp-dim: #8a7f72;
+  --agp-line: #e6ddd0;
+  --agp-accent: #17708a;      /* бирюза бухарской майолики */
+  --agp-warm: #b4623a;
+  --agp-frame: #ffffff;
+  --agp-dock-h: 60px;
+
+  /* Фон во всю ширину: max-width живёт на .agp-wrap, иначе по бокам
+     оставались бы светлые полосы страницы. */
+  background: var(--agp-bg);
+  color: var(--agp-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.agp-root .agp-wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 20px 20px 96px;
+}
+
+.agp-root .agp-state {
+  padding: 48px 0;
+  text-align: center;
+  color: var(--agp-dim);
+}
+.agp-root .agp-state--err { color: #b4342a; }
+
+/* ---------- верхняя строка: назад к списку и язык ---------- */
+
+.agp-root .agp-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin: 0 0 22px;
+}
+
+.agp-root .agp-backLink {
+  color: var(--agp-accent);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.agp-root .agp-backLink:hover { text-decoration: underline; }
+.agp-root .agp-backLink:focus-visible {
+  outline: 2px solid var(--agp-accent);
+  outline-offset: 3px;
+}
+
+.agp-root .agp-lang {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--agp-dim);
+}
+
+.agp-root .agp-select {
+  min-width: 140px;
+  padding: 7px 11px;
+  border: 1px solid var(--agp-line);
+  border-radius: 9px;
+  background: var(--agp-frame);
+  color: var(--agp-ink);
+  font-family: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.agp-root .agp-select:focus-visible {
+  outline: 2px solid var(--agp-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- шапка: уезжает при прокрутке ---------- */
+
+.agp-root .agp-kicker {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--agp-dim);
+}
+
+.agp-root .agp-title {
+  margin: 0 0 10px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -.01em;
+}
+
+.agp-root .agp-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--agp-dim);
+}
+
+.agp-root .agp-note,
+.agp-root .agp-warn {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--agp-accent);
+  background: rgba(23, 112, 138, .08);
+  font-size: 14px;
+  color: var(--agp-ink);
+}
+
+.agp-root .agp-warn {
+  border-left-color: var(--agp-warm);
+  background: rgba(180, 98, 58, .1);
+  color: var(--agp-warm);
+}
+
+/* ---------- липкая полоса с плеером ----------
+   Страница платформы прокручивается контейнером .platon-body, фиксированной
+   шапки над ним нет — поэтому top: 0 попадает ровно под синюю полосу сайта. */
+
+.agp-root .agp-dock {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: var(--agp-dock-h);
+  margin: 18px 0 0;
+  padding: 0 2px;
+  background: var(--agp-bg);
+  border-bottom: 1px solid var(--agp-line);
+}
+
+.agp-root .agp-play {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--agp-accent);
+  color: #fff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.agp-root .agp-play:hover { opacity: .9; }
+.agp-root .agp-play:focus-visible {
+  outline: 2px solid var(--agp-accent);
+  outline-offset: 3px;
+}
+
+.agp-root .agp-icon {
+  display: block;
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.agp-root .agp-dockTitle {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.agp-root .agp-progress {
+  flex: 1 1 120px;
+  min-width: 80px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--agp-line);
+  cursor: pointer;
+}
+.agp-root .agp-progress:focus-visible {
+  outline: 2px solid var(--agp-accent);
+  outline-offset: 4px;
+}
+.agp-root .agp-progressFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--agp-accent);
+}
+
+.agp-root .agp-time {
+  flex: 0 0 auto;
+  font-size: 14px;
+  color: var(--agp-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- две колонки: кадр липнет под полосой, текст едет ---------- */
+
+.agp-root .agp-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 56px;
+  margin-top: 32px;
+}
+
+.agp-root .agp-stage {
+  position: sticky;
+  top: calc(var(--agp-dock-h) + 20px);   /* ниже полосы, чтобы не наезжали */
+  align-self: start;
+}
+
+/* Пропорция задана padding-bottom, а не aspect-ratio — работает везде */
+.agp-root .agp-frame {
+  position: relative;
+  height: 0;
+  padding-bottom: 75%;             /* 4:3 */
+  border: 1px solid var(--agp-line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--agp-frame);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .1);
+}
+
+.agp-root .agp-photo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.agp-root .agp-fade-enter-active,
+.agp-root .agp-fade-leave-active { transition: opacity .45s ease; }
+.agp-root .agp-fade-enter,
+.agp-root .agp-fade-leave-to { opacity: 0; }
+
+/* ---------- текст ---------- */
+
+.agp-root .agp-flow { max-width: 34em; }
+
+.agp-root .agp-seg {
+  position: relative;
+  padding: 14px 0 14px 58px;
+  border-radius: 8px;
+  opacity: .38;
+  cursor: pointer;
+  transition: opacity .3s ease;
+}
+.agp-root .agp-seg:hover { opacity: .7; }
+.agp-root .agp-seg.is-past { opacity: .3; }
+.agp-root .agp-seg.is-active { opacity: 1; }
+.agp-root .agp-seg:focus-within { opacity: 1; }
+
+.agp-root .agp-stamp {
+  position: absolute;
+  left: 0;
+  top: 18px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  font-family: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--agp-dim);
+  cursor: pointer;
+}
+.agp-root .agp-seg.is-active .agp-stamp {
+  color: var(--agp-warm);
+  font-weight: 600;
+}
+.agp-root .agp-stamp:focus-visible {
+  outline: 2px solid var(--agp-accent);
+  outline-offset: 1px;
+}
+
+.agp-root .agp-text {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  line-height: 1.65;
+}
+
+.agp-root .agp-w {
+  color: var(--agp-dim);
+  transition: color .18s ease;
+}
+.agp-root .agp-w.is-spoken { color: var(--agp-ink); }
+
+/* ---------- письменности ----------
+   Georgia не знает ни арабского, ни иероглифов — задаём свои наборы, иначе
+   браузер подставит что попало и строки будут разной высоты. */
+
+.agp-root .agp-flow[lang="ar"] .agp-text,
+.agp-root .agp-title[lang="ar"],
+.agp-root .agp-dockTitle[lang="ar"] {
+  font-family: "Noto Naskh Arabic", "Geeza Pro", "Segoe UI", Tahoma, serif;
+}
+.agp-root .agp-flow[lang="ar"] .agp-text { font-size: 21px; line-height: 1.9; }
+
+.agp-root .agp-flow[lang="zh"] .agp-text,
+.agp-root .agp-title[lang="zh"],
+.agp-root .agp-dockTitle[lang="zh"] {
+  font-family: "Noto Serif SC", "Songti SC", "SimSun", "Microsoft YaHei", serif;
+}
+
+.agp-root .agp-flow[lang="ja"] .agp-text,
+.agp-root .agp-title[lang="ja"],
+.agp-root .agp-dockTitle[lang="ja"] {
+  font-family: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", "Meiryo", serif;
+}
+
+.agp-root .agp-flow[lang="zh"] .agp-text,
+.agp-root .agp-flow[lang="ja"] .agp-text { line-height: 1.85; letter-spacing: .02em; }
+
+/* Текст справа налево: метка времени уходит вправо */
+.agp-root .agp-flow[dir="rtl"] .agp-seg { padding: 14px 58px 14px 0; }
+.agp-root .agp-flow[dir="rtl"] .agp-stamp { left: auto; right: 0; }
+
+.agp-root[dir="rtl"] .agp-kicker { letter-spacing: 0; }
+.agp-root[dir="rtl"] .agp-note,
+.agp-root[dir="rtl"] .agp-warn {
+  border-left: 0;
+  border-right: 3px solid var(--agp-accent);
+}
+.agp-root[dir="rtl"] .agp-warn { border-right-color: var(--agp-warm); }
+
+/* ---------- «вернуться к воспроизведению» ---------- */
+
+.agp-root .agp-pill {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  z-index: 20;
+  transform: translateX(-50%);
+  padding: 11px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--agp-ink);
+  color: var(--agp-bg);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+}
+.agp-root .agp-pill::before { content: "\2193\00a0"; }
+
+.agp-root .agp-pill-enter-active,
+.agp-root .agp-pill-leave-active { transition: opacity .2s ease, transform .2s ease; }
+.agp-root .agp-pill-enter,
+.agp-root .agp-pill-leave-to {
+  opacity: 0;
+  transform: translateX(-50%) translateY(8px);
+}
+
+/* ---------- мобильный ---------- */
+
+@media (max-width: 900px) {
+  .agp-root { --agp-dock-h: 54px; }
+  .agp-root .agp-wrap { padding: 14px 16px 88px; }
+  .agp-root .agp-title { font-size: 26px; }
+  .agp-root .agp-playText { display: none; }      /* остаётся только значок */
+  .agp-root .agp-play { padding: 10px 13px; }
+  .agp-root .agp-dockTitle { font-size: 15px; }
+  .agp-root .agp-body { grid-template-columns: 1fr; gap: 24px; margin-top: 20px; }
+  .agp-root .agp-stage {
+    top: var(--agp-dock-h);
+    z-index: 5;
+    margin: 0 -16px;
+    padding: 8px 16px;
+    background: var(--agp-bg);
+  }
+  /* Липкий кадр не должен съедать экран */
+  .agp-root .agp-frame {
+    height: 32vh;
+    min-height: 170px;
+    max-height: 300px;
+    padding-bottom: 0;
+  }
+  .agp-root .agp-seg { padding-left: 52px; }
+  .agp-root .agp-flow[dir="rtl"] .agp-seg { padding-left: 0; padding-right: 52px; }
+  .agp-root .agp-text { font-size: 17px; }
+  .agp-root .agp-flow[lang="ar"] .agp-text { font-size: 19px; }
+  .agp-root .agp-select { min-width: 0; }
+}
+
+@media (prefers-color-scheme: dark) {
+  .agp-root {
+    --agp-bg: #16130f;
+    --agp-ink: #ede5d9;
+    --agp-dim: #8d8377;
+    --agp-line: #2f2822;
+    --agp-accent: #4fb8d4;
+    --agp-warm: #d98a5f;
+    --agp-frame: #221d18;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agp-root .agp-seg,
+  .agp-root .agp-w,
+  .agp-root .agp-photo,
+  .agp-root .agp-pill { transition-duration: .01ms; }
+}

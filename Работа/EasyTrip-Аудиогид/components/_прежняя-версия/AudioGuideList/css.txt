@@ -1,0 +1,164 @@
+/* AudioGuideList — префикс agl-, все правила под корневым классом.
+   Переменные на .agl-root, не на :root: css в конструкторе глобальный. */
+
+.agl-root {
+  --agl-bg: #fbf8f3;
+  --agl-ink: #1e1a16;
+  --agl-dim: #8a7f72;
+  --agl-line: #e6ddd0;
+  --agl-card: #ffffff;
+  --agl-accent: #17708a;
+
+  /* Фон во всю ширину: max-width живёт на .agl-wrap, иначе по бокам
+     оставались бы светлые полосы страницы. */
+  background: var(--agl-bg);
+  color: var(--agl-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.agl-root .agl-wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 40px 20px 72px;
+}
+
+.agl-root .agl-state {
+  padding: 48px 0;
+  text-align: center;
+  color: var(--agl-dim);
+}
+.agl-root .agl-state--err { color: #b4342a; }
+
+.agl-root .agl-kicker {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--agl-dim);
+}
+
+.agl-root .agl-title {
+  margin: 0 0 8px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -.015em;
+}
+
+.agl-root .agl-lead {
+  margin: 0 0 36px;
+  color: var(--agl-dim);
+}
+
+.agl-root .agl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 26px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agl-root .agl-cell { margin: 0; }
+
+.agl-root .agl-card {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--agl-line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--agl-card);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.agl-root .agl-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--agl-accent);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .12);
+}
+.agl-root .agl-card:focus-visible {
+  outline: 2px solid var(--agl-accent);
+  outline-offset: 3px;
+}
+
+/* Пропорция через padding-bottom, а не aspect-ratio — работает везде */
+.agl-root .agl-thumb {
+  position: relative;
+  display: block;
+  height: 0;
+  padding-bottom: 75%;
+  background: var(--agl-line);
+}
+
+.agl-root .agl-img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.agl-root .agl-badge {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .62);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.agl-root .agl-meta {
+  display: block;
+  padding: 14px 16px 16px;
+}
+
+.agl-root .agl-name {
+  display: block;
+  margin-bottom: 4px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.agl-root .agl-sub {
+  display: block;
+  font-size: 13px;
+  color: var(--agl-dim);
+}
+
+@media (max-width: 600px) {
+  .agl-root .agl-wrap { padding: 24px 16px 56px; }
+  .agl-root .agl-title { font-size: 30px; }
+  .agl-root .agl-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 14px; }
+  .agl-root .agl-name { font-size: 16px; }
+}
+
+@media (prefers-color-scheme: dark) {
+  .agl-root {
+    --agl-bg: #16130f;
+    --agl-ink: #ede5d9;
+    --agl-dim: #8d8377;
+    --agl-line: #2f2822;
+    --agl-card: #221d18;
+    --agl-accent: #4fb8d4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agl-root .agl-card { transition: none; }
+  .agl-root .agl-card:hover { transform: none; }
+}

@@ -1,0 +1,136 @@
+{
+ "_about": "Правки текста сценариев, которые не извлекаются из PDF правильно. Ключ — <точка>.<язык>. Операции применяются по порядку: para (абзац целиком равен) -> text; find -> replace (подстрока в одном абзаце); after -> insert (вставить абзацы после); join (склеить абзац со следующим); drop (удалить абзац); drop_from (удалить абзац и всё после); append (добавить в конец). Источник каждой правки — запись диктора (распознавание), см. reason.",
+ "ark.ar": [
+  {
+   "after": "ومستودعات وإسطبلات وخزينة ودار لسك العملة",
+   "insert": [
+    "وفي أوج ازدهارها، كانت آرك أشبه بمدينة صغيرة مستقلة."
+   ],
+   "reason": "PDF: строка нарисована почти без текстового слоя (извлекаются обрывки букв); текст по записи"
+  }
+ ],
+ "ark.en": [
+  {
+   "find": "Its origins belonged to both history and",
+   "replace": "Its origins belonged to both history and mythology.",
+   "reason": "PDF: абзац оборван на «history and»; в записи «...and mythology»"
+  }
+ ],
+ "ark.fr": [
+  {
+   "after": "Pourtant, une grande partie des décisions",
+   "insert": [
+    "Personne ne sait exactement quand la première forteresse fut construite."
+   ],
+   "reason": "PDF: нет первой фразы раздела 2; в записи есть"
+  }
+ ],
+ "ark.ru": [
+  {
+   "find": "принадлежало не только истории, но и",
+   "replace": "принадлежало не только истории, но и миру легенд.",
+   "reason": "PDF: абзац оборван; в записи «...но и миру легенд»"
+  }
+ ],
+ "kalyan-minaret.de": [
+  {
+   "find": "Und es hatte bereits die mongolische Eroberung",
+   "replace": "Und es hatte bereits die mongolische Eroberung überstanden.",
+   "reason": "PDF: фраза оборвана; в записи «...überstanden»"
+  }
+ ],
+ "kalyan-minaret.uz": [
+  {
+   "drop_from": "So before you continue through Poi-Kalyan",
+   "reason": "PDF: после узбекского текста приклеена английская копия конца сценария; в записи её нет"
+  }
+ ],
+ "kalyan-minaret.zh": [
+  {
+   "para": "多年后的今 您 站在 座塔",
+   "text": "800多年后的今天，您正站在同一座塔下。",
+   "reason": "PDF: часть иероглифов нарисована без текста; в записи «800多年后的今天，您正站在同一座塔下»"
+  }
+ ],
+ "lyabi-hauz.en": [
+  {
+   "para": "Stay for a moment",
+   "text": "Stay for a moment.",
+   "reason": "PDF: конец сценария оборван"
+  },
+  {
+   "append": [
+    "And enjoy being part of a tradition that has lasted for centuries."
+   ],
+   "reason": "в записи есть, в PDF нет"
+  }
+ ],
+ "lyabi-hauz.es": [
+  {
+   "find": "una tradición que ha d d d t i l",
+   "replace": "una tradición que ha perdurado durante siglos.",
+   "reason": "PDF: конец абзаца не помещается в рамку, в тексте обрывки букв; в записи «...que ha perdurado durante siglos»"
+  }
+ ],
+ "lyabi-hauz.it": [
+  {
+   "append": [
+    "E godetevi la sensazione di far parte di una tradizione che dura da secoli."
+   ],
+   "reason": "в записи есть, в PDF нет"
+  }
+ ],
+ "samanid-mausoleum.de": [
+  {
+   "append": [
+    "Mehr als tausend Jahre sind vergangen."
+   ],
+   "reason": "в записи есть, в PDF нет"
+  }
+ ],
+ "samanid-mausoleum.es": [
+  {
+   "append": [
+    "Han pasado más de mil años, y todavía sigue aquí."
+   ],
+   "reason": "в записи есть, в PDF нет"
+  }
+ ],
+ "samanid-mausoleum.fr": [
+  {
+   "append": [
+    "Plus de mille ans ont passé, et il est toujours là."
+   ],
+   "reason": "в записи есть, в PDF нет"
+  }
+ ],
+ "samanid-mausoleum.it": [
+  {
+   "append": [
+    "Sono passati più di mille anni. E lui è ancora qui."
+   ],
+   "reason": "в записи есть, в PDF нет"
+  }
+ ],
+ "samanid-mausoleum.ru": [
+  {
+   "join": "сыграл правитель по имени",
+   "reason": "PDF: фраза разорвана переносом страницы"
+  },
+  {
+   "append": [
+    "Прошло больше тысячи лет, а он всё ещё стоит."
+   ],
+   "reason": "в записи есть, в PDF нет"
+  }
+ ],
+ "samanid-mausoleum.uz": [
+  {
+   "append": [
+    "Uning kuchi ancha oddiy narsada.",
+    "Ming yildan ortiq vaqt o‘tdi, u esa hanuz shu yerda."
+   ],
+   "reason": "в записи есть, в PDF нет; текст восстановлен по записи — вычитать"
+  }
+ ]
+}

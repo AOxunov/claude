@@ -1,0 +1,187 @@
+{
+  props: {
+    dataBase:  { type: String, default: '/store/api/v1/file/audio-gid/data' },
+    thumbBase: { type: String, default: '/store/api/v1/file/audio-gid/thumbs' },
+    imageExt:  { type: String, default: '.webp' },
+    heading:   { type: String, default: 'Buxoro' },
+    // Если задан — карточка станет ссылкой. {id} подставится слагом места.
+    // Пусто — карточка остаётся кнопкой и бросает событие select.
+    hrefPattern: { type: String, default: '?place={id}' }
+  },
+
+  data() {
+    const TEXTS = {
+      uz: {
+        kicker: 'Audiogid', places: 'ta joy', minutes: 'daqiqa ovoz',
+        photos: 'ta foto', min: 'daq',
+        loading: 'Yuklanmoqda…', error: 'Ro‘yxatni yuklab bo‘lmadi'
+      },
+      ru: {
+        kicker: 'Аудиогид', places: 'мест', minutes: 'минут озвучки',
+        photos: 'фото', min: 'мин',
+        loading: 'Загрузка…', error: 'Не удалось загрузить список'
+      },
+      en: {
+        kicker: 'Audio guide', places: 'places', minutes: 'minutes of narration',
+        photos: 'photos', min: 'min',
+        loading: 'Loading…', error: 'Could not load the list'
+      }
+    };
+
+    let locale = 'uz';
+    try {
+      locale = localStorage.getItem('platon_locale') || 'uz';
+    } catch (e) { /* приватный режим — остаёмся на умолчании */ }
+
+    return {
+      TEXTS: Object.freeze(TEXTS),
+      locale: locale,
+      fallbackPlace: '',
+      places: [],
+      loading: false,
+      failed: false
+    };
+  },
+
+  computed: {
+    // Место из адреса: у роутера спрашиваем напрямую, иначе смотрим сами.
+    currentPlace() {
+      const r = this.$route;
+      if (r && r.query) return r.query.place || '';
+      return this.fallbackPlace;
+    },
+
+    t() {
+      return this.TEXTS[this.locale] || this.TEXTS.uz;
+    },
+    totalMinutes() {
+      let s = 0;
+      for (let i = 0; i < this.places.length; i++) s += this.places[i].seconds || 0;
+      return Math.round(s / 60);
+    },
+    totalPhotos() {
+      let s = 0;
+      for (let i = 0; i < this.places.length; i++) s += this.places[i].photos.total;
+      return s;
+    }
+  },
+
+  watch: {
+    dataBase() { this.load(); }
+  },
+
+  mounted() {
+    this.fallbackPlace = this.readUrlPlace();
+    window.addEventListener('popstate', this.onNav);
+    window.addEventListener('audioguide:nav', this.onNav);
+    this.load();
+  },
+
+  beforeDestroy() {
+    window.removeEventListener('popstate', this.onNav);
+    window.removeEventListener('audioguide:nav', this.onNav);
+  },
+
+  methods: {
+
+    // ---------- навигация ----------
+    // Платформа — SPA на Vue Router, адресом владеет он. Поэтому место читаем
+    // из $route (он реактивен, перерисовка произойдёт сама), а уходим на место
+    // через $router.push.
+    //
+    // Прямой history.pushState здесь не работает: роутер о нём не узнаёт, его
+    // currentRoute.query остаётся пустым — именно из-за этого клик по карточке
+    // ничего не давал. Заодно $router.resolve строит ссылку в том режиме,
+    // который включён у роутера (hash или history), а не наугад.
+    //
+    // Ветка без роутера нужна только автономному стенду.
+    readUrlPlace() {
+      try {
+        const m = String(window.location.search || '').match(/[?&]place=([^&#]+)/);
+        return m ? decodeURIComponent(m[1]) : '';
+      } catch (e) { return ''; }
+    },
+
+    onNav() { this.fallbackPlace = this.readUrlPlace(); },
+
+    // Клик по карточке: меняем адрес без перезагрузки, иначе с no-store
+    // страница качала бы всё заново. Ссылка при этом остаётся настоящей —
+    // средний клик и «открыть в новой вкладке» работают штатно.
+    open(p, e) {
+      this.$emit('select', p);
+      // средний клик и Ctrl/Cmd оставляем браузеру: ссылка настоящая
+      if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.button)) return;
+      if (e) e.preventDefault();
+      if (this.$router && this.$route) {
+        const q = Object.assign({}, this.$route.query, { place: p.id });
+        // push на тот же адрес отклоняется как NavigationDuplicated — гасим
+        const nav = this.$router.push({ query: q });
+        if (nav && nav.catch) nav.catch(function () {});
+      } else if (window.history && window.history.pushState) {
+        window.history.pushState({}, '', this.hrefFor(p));
+        window.dispatchEvent(new Event('audioguide:nav'));
+      }
+      this.scrollTopNow();
+    },
+
+    // Прокручивает не окно, а контейнер платформы (.platon-body).
+    scrollTopNow() {
+      let el = this.$el && this.$el.parentElement;
+      while (el && el !== document.body && el !== document.documentElement) {
+        const s = getComputedStyle(el);
+        if (/(auto|scroll|overlay)/.test(s.overflowY) &&
+            el.scrollHeight > el.clientHeight + 4) { el.scrollTop = 0; return; }
+        el = el.parentElement;
+      }
+      window.scrollTo(0, 0);
+    },
+
+    // Хранилище отдаёт файлы с Cache-Control: no-store — браузеру кэшировать
+    // запрещено, и повлиять на это нельзя. Поэтому разобранный json держим в
+    // памяти вкладки сами: иначе переход «список -> место -> назад -> место»
+    // каждый раз ходит на сервер. Кэш общий на все экземпляры, отсюда window.
+    fetchJson(url) {
+      const box = (window.__audioGuideJson = window.__audioGuideJson || {});
+      if (box[url]) return Promise.resolve(box[url]);
+      return fetch(url)
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(d => { box[url] = Object.freeze(d); return box[url]; });
+    },
+    load() {
+      if (this.loading) return;          // guard от повторного запроса
+      this.loading = true;
+      this.failed = false;
+
+      this.fetchJson(this.dataBase + '/places.json')
+        .then(data => {
+          // Список константный — в реактивность его тянуть незачем (п.4.2)
+          this.places = Object.freeze(data.places || []);
+          this.loading = false;
+        })
+        .catch(() => { this.loading = false; this.failed = true; });
+    },
+
+    minutes(sec) {
+      return Math.max(1, Math.round((sec || 0) / 60));
+    },
+
+    // Превью только для обложек, лежат плоско рядом друг с другом.
+    thumbUrl(p) {
+      return this.thumbBase + '/' + p.id + '-' +
+        p.hero.replace(/\.jpe?g$/i, this.imageExt);
+    },
+
+    hrefFor(p) {
+      if (this.$router && this.$router.resolve && this.$route) {
+        try {
+          const q = Object.assign({}, this.$route.query, { place: p.id });
+          const r = this.$router.resolve({ query: q });
+          if (r && r.href) return r.href;
+        } catch (e) { /* не вышло — уходим на шаблон ниже */ }
+      }
+      return this.hrefPattern.indexOf('{id}') >= 0
+        ? this.hrefPattern.replace('{id}', encodeURIComponent(p.id))
+        : this.hrefPattern + encodeURIComponent(p.id);
+    }
+  }
+}

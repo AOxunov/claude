@@ -5,3 +5,8 @@
 Thumbs.db
 .claude/settings.local.json
 .claude/launch.json
+
+# Аудиогид easy-trip: исходники (WAV/PDF/фото, 1+ ГБ) и сборка — не для git
+Работа/audio-guide_new_data/
+Работа/EasyTrip-Аудиогид/.build/
+__pycache__/

@@ -1,0 +1,685 @@
+{
+  props: {
+    // Слаг места. Пусто — берём из ?place= у роутера (см. currentPlace).
+    placeId:    { type: String, default: '' },
+    // Новый гид (10 языков) и старый (2010 год, только английский)
+    base:       { type: String, default: '/store/api/v1/file/audio-gid/v2' },
+    legacyBase: { type: String, default: '/store/api/v1/file/audio-gid' }
+  },
+
+  data() {
+    // Подписи до загрузки places.json. Полный словарь на 10 языков лежит в
+    // нём самом (ключ ui). Буквы вне Windows-1251 — \u-кодами (п.7.6).
+    const BOOT = {
+      uz: { loading: 'Юкланмо\u049bда…', error: 'Маълумотни юклаб бўлмади' },
+      la: { loading: 'Yuklanmoqda…', error: 'Ma’lumotni yuklab bo‘lmadi' },
+      ru: { loading: 'Загрузка…', error: 'Не удалось загрузить данные' },
+      en: { loading: 'Loading…', error: 'Could not load the data' }
+    };
+
+    let site = 'uz';
+    try {
+      site = localStorage.getItem('platon_locale') || 'uz';
+    } catch (e) { /* приватный режим — остаёмся на умолчании */ }
+
+    return {
+      BOOT: Object.freeze(BOOT),
+      site: site,                     // локаль сайта: uz (кириллица), la, ru, en
+      lang: this.wantedLang(site),    // язык гида — один из десяти
+      fallbackPlace: '',
+      bundle: null,                   // places.json, замороженный
+
+      // Место приводится к одному виду для нового и старого гида и
+      // замораживается целиком (п.4.2), см. normalize()
+      place: null,
+      loading: false,
+      failed: false,
+      notFound: false,
+
+      currentTime: 0,
+      duration: 0,
+      playing: false,
+      seekBlocked: false,
+      // Ведём ли страницу за диктором. Пользователь всегда главнее: первое же
+      // его движение выключает слежение и показывает кнопку возврата.
+      following: true
+    };
+  },
+
+  computed: {
+    // Проп важнее адреса. Место из адреса: у роутера спрашиваем напрямую,
+    // иначе смотрим сами.
+    currentPlace() {
+      const r = this.$route;
+      if (r && r.query) return r.query.place || '';
+      return this.fallbackPlace;
+    },
+
+    activePlace() {
+      return this.placeId || this.currentPlace;
+    },
+
+    urlLang() {
+      const r = this.$route;
+      return (r && r.query && r.query.lang) ? String(r.query.lang) : '';
+    },
+
+    curLang() {
+      const langs = (this.bundle && this.bundle.langs) || [];
+      if (!langs.length || langs.indexOf(this.lang) >= 0) return this.lang;
+      return langs.indexOf('en') >= 0 ? 'en' : langs[0];
+    },
+
+    // Текст гида на узбекском — латиница. Подписи кириллицей, если сайт в
+    // кириллической локали uz, иначе латиницей, как сам текст.
+    uiKey() {
+      if (this.curLang !== 'uz') return this.curLang;
+      return this.site === 'uz' ? 'uz' : 'la';
+    },
+
+    uiLang() {
+      if (this.uiKey === 'uz') return 'uz-Cyrl';
+      if (this.uiKey === 'la') return 'uz-Latn';
+      return this.uiKey;
+    },
+
+    t() {
+      const ui = this.bundle && this.bundle.ui;
+      if (ui) return ui[this.uiKey] || ui.en || {};
+      return this.BOOT[this.uiKey] || this.BOOT.en;
+    },
+
+    rtl() {
+      return this.t.dir === 'rtl';
+    },
+
+    backArrow() {
+      return this.rtl ? '\u2192' : '\u2190';
+    },
+
+    langOptions() {
+      const b = this.bundle;
+      if (!b) return [];
+      const out = [];
+      for (let i = 0; i < b.langs.length; i++) {
+        out.push({ code: b.langs[i], name: this.langName(b.langs[i]) });
+      }
+      return out;
+    },
+
+    // Пояснение под заголовком: старая запись или запасной язык
+    note() {
+      const p = this.place;
+      if (!p) return '';
+      if (p.kind === 'legacy') return this.t.legacyNote || '';
+      if (p.lang !== this.curLang) {
+        return String(this.t.fallback || '').replace('{b}', this.langName(p.lang));
+      }
+      return '';
+    },
+
+    paras() {
+      return this.place ? this.place.paras : [];
+    },
+
+    activeIndex() {
+      return this.segmentAt(this.paras, this.currentTime);
+    },
+
+    activeWord() {
+      const p = this.paras[this.activeIndex];
+      return p ? this.wordAt(p.w, this.currentTime) : -1;
+    },
+
+    // Кадр показывается в тот момент, который записан у него самого
+    slideIndex() {
+      const sl = this.place ? this.place.slides : null;
+      if (!sl || !sl.length) return -1;
+      let lo = 0, hi = sl.length - 1, res = 0;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (sl[mid].at <= this.currentTime) { res = mid; lo = mid + 1; }
+        else hi = mid - 1;
+      }
+      return res;                      // до первой метки держим первый кадр
+    },
+
+    currentImage() {
+      const sl = this.place ? this.place.slides : null;
+      if (!sl || !sl.length || this.slideIndex < 0) return null;
+      return sl[this.slideIndex].src;
+    },
+
+    listHref() {
+      const r = this.$route;
+      if (this.$router && this.$router.resolve && r) {
+        try {
+          const q = Object.assign({}, r.query);
+          delete q.place;
+          const x = this.$router.resolve({ query: q });
+          if (x && x.href) return x.href;
+        } catch (e) { /* не вышло — путь страницы ниже */ }
+      }
+      return window.location.pathname;
+    },
+
+    progressPct() {
+      return this.duration ? (this.currentTime / this.duration) * 100 : 0;
+    },
+    ariaMax() { return Math.round(this.duration); },
+    ariaNow() { return Math.round(this.currentTime); }
+  },
+
+  watch: {
+    // Проп может прийти после монтирования — одного mounted мало (п.5)
+    activePlace() { this.place = null; this.load(); },
+
+    // Сменился язык: тот же файл (старое место, запасной язык) — load()
+    // ничего не сделает, иначе перезагрузит место на новом языке
+    curLang() { this.load(); },
+
+    urlLang(v) { if (v && v !== this.lang) this.lang = v.toLowerCase(); },
+
+    activeIndex(i) {
+      if (this.following) this.scrollToSegment(i);
+    },
+
+    slideIndex(i) { this.preloadAround(i); }
+  },
+
+  mounted() {
+    this.fallbackPlace = this.readUrlPlace();
+    window.addEventListener('popstate', this.onNav);
+    window.addEventListener('audioguide:nav', this.onNav);
+    window.addEventListener('audioguide:lang', this.onLang);
+    // Отцепляемся по жесту пользователя, а не по событию scroll: scroll
+    // стреляет и от нашей собственной анимации, отличить надёжно нельзя.
+    window.addEventListener('wheel', this.onIntent, { passive: true });
+    window.addEventListener('touchmove', this.onIntent, { passive: true });
+    document.addEventListener('visibilitychange', this.onVisibility);
+    this.load();
+  },
+
+  beforeDestroy() {
+    window.removeEventListener('popstate', this.onNav);
+    window.removeEventListener('audioguide:nav', this.onNav);
+    window.removeEventListener('audioguide:lang', this.onLang);
+    window.removeEventListener('wheel', this.onIntent);
+    window.removeEventListener('touchmove', this.onIntent);
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    this.stopTicking();
+    if (this._scrollFallback) clearTimeout(this._scrollFallback);
+    if (this._seekCheck) clearTimeout(this._seekCheck);
+    this._scrollToken = (this._scrollToken || 0) + 1;   // гасим анимацию прокрутки
+    this._loadToken = (this._loadToken || 0) + 1;       // и запоздавшие ответы
+    const a = this.$refs.audio;
+    if (a && !a.paused) a.pause();
+  },
+
+  methods: {
+
+    // ---------- язык ----------
+    // Порядок: ?lang= в адресе -> выбор, сделанный в гиде раньше -> язык
+    // браузера, если сайт такого не предлагает (ar zh ja de fr it es) -> язык
+    // сайта (la — тот же узбекский). Вызывается из data().
+    wantedLang(site) {
+      try {
+        const r = this.$route;
+        let q = r && r.query ? r.query.lang : '';
+        if (!r) {
+          const m = String(window.location.search || '').match(/[?&]lang=([^&#]+)/);
+          q = m ? decodeURIComponent(m[1]) : '';
+        }
+        if (q) return String(q).toLowerCase();
+      } catch (e) { /* нет адреса — идём дальше */ }
+      try {
+        const saved = localStorage.getItem('audioguide_lang');
+        if (saved) return saved;
+      } catch (e) { /* приватный режим */ }
+      try {
+        const nav = String((navigator.languages && navigator.languages[0]) ||
+          navigator.language || '').slice(0, 2).toLowerCase();
+        if (['ar', 'zh', 'ja', 'de', 'fr', 'it', 'es'].indexOf(nav) >= 0) return nav;
+      } catch (e) { /* нет navigator */ }
+      return site === 'la' ? 'uz' : (site || 'uz');
+    },
+
+    // Выбор запоминаем и сообщаем списку: оба компонента на странице сразу
+    setLang(l) {
+      if (!l || l === this.lang) return;
+      this.lang = l;
+      try { localStorage.setItem('audioguide_lang', l); } catch (e) { /* приватный режим */ }
+      const r = this.$route;
+      if (r && r.query && r.query.lang && this.$router) {
+        const nav = this.$router.replace({ query: Object.assign({}, r.query, { lang: l }) });
+        if (nav && nav.catch) nav.catch(function () {});
+      }
+      window.dispatchEvent(new CustomEvent('audioguide:lang', { detail: l }));
+    },
+
+    onLang(e) {
+      const l = e && e.detail;
+      if (l && l !== this.lang) this.lang = l;
+    },
+
+    langName(code) {
+      const ui = this.bundle && this.bundle.ui;
+      const k = code === 'uz' ? (this.site === 'uz' ? 'uz' : 'la') : code;
+      return (ui && ui[k] && ui[k].self) || code;
+    },
+
+    // Язык записи: выбранный, иначе запасной. Узбекам — русский, остальным —
+    // английский.
+    audioLang(langs) {
+      const order = this.curLang === 'uz' ? ['uz', 'ru', 'en'] : [this.curLang, 'en', 'ru'];
+      for (let i = 0; i < order.length; i++) if (langs[order[i]]) return order[i];
+      const all = Object.keys(langs);
+      return all.length ? all[0] : '';
+    },
+
+    fmtN(key, n) {
+      let v = this.t[key];
+      if (v && typeof v === 'object') {
+        let cat = 'other';
+        try { cat = new Intl.PluralRules(this.curLang).select(n); } catch (e) { /* старый браузер */ }
+        v = v[cat] || v.other;
+      }
+      return String(v == null ? '' : v).replace('{n}', n);
+    },
+
+    // ---------- навигация ----------
+    // Платформа — SPA на Vue Router, адресом владеет он: место читаем из
+    // $route, уходим через $router.push. Ветка без роутера — для стенда.
+    readUrlPlace() {
+      try {
+        const m = String(window.location.search || '').match(/[?&]place=([^&#]+)/);
+        return m ? decodeURIComponent(m[1]) : '';
+      } catch (e) { return ''; }
+    },
+
+    onNav() { this.fallbackPlace = this.readUrlPlace(); },
+
+    toList(e) {
+      if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.button)) return;
+      if (e) e.preventDefault();
+      this.stopAudio();
+      const r = this.$route;
+      if (this.$router && r) {
+        const q = Object.assign({}, r.query);
+        delete q.place;
+        const nav = this.$router.push({ query: q });
+        if (nav && nav.catch) nav.catch(function () {});
+      } else if (window.history && window.history.pushState) {
+        window.history.pushState({}, '', window.location.pathname);
+        window.dispatchEvent(new Event('audioguide:nav'));
+      }
+      this.scrollTopNow();
+    },
+
+    scrollTopNow() {
+      const box = this.scrollBox();
+      if (box) box.scrollTop = 0;
+      else window.scrollTo(0, 0);
+    },
+
+    // ---------- загрузка ----------
+
+    // Хранилище отдаёт файлы с Cache-Control: no-store — разобранный json
+    // держим в памяти вкладки сами, общий кэш на оба компонента.
+    fetchJson(url) {
+      const box = (window.__audioGuideJson = window.__audioGuideJson || {});
+      if (box[url]) return Promise.resolve(box[url]);
+      return fetch(url)
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(d => { box[url] = Object.freeze(d); return box[url]; });
+    },
+
+    // Какой файл открыть: новая точка (с учётом старых адресов вроде
+    // ?place=the-ark-citadel) на нужном языке или место диска 2010 года.
+    resolve(b, id) {
+      const pid = (b.aliases && b.aliases[id]) || id;
+      let i;
+      for (i = 0; i < b.places.length; i++) {
+        const p = b.places[i];
+        if (p.id !== pid) continue;
+        const al = this.audioLang(p.langs || {});
+        if (!al) return null;
+        return {
+          kind: 'v2', id: pid, lang: al, photos: p.photos,
+          key: 'v2:' + pid + ':' + al,
+          url: this.base + '/data/' + pid + '-' + al + '.json'
+        };
+      }
+      const old = (b.legacy && b.legacy.places) || [];
+      for (i = 0; i < old.length; i++) {
+        if (old[i].id !== pid) continue;
+        return {
+          kind: 'legacy', id: pid, lang: 'en', photos: old[i].photos,
+          key: 'legacy:' + pid,
+          url: this.legacyBase + '/data/' + pid + '.json'
+        };
+      }
+      return null;
+    },
+
+    load() {
+      const id = this.activePlace;
+      if (!id) return;
+      if (this.bundle && this.place) {
+        const same = this.resolve(this.bundle, id);
+        if (same && same.key === this.place.key) return;   // тот же файл
+      }
+      // Токен запроса: при быстром переключении ответ на предыдущее может
+      // прийти позже — тогда он бы затёр уже открытое место.
+      const token = (this._loadToken = (this._loadToken || 0) + 1);
+      this.stopAudio();
+      this.loading = true;
+      this.failed = false;
+      this.notFound = false;
+
+      this.fetchJson(this.base + '/data/places.json')
+        .then(bundle => {
+          if (token !== this._loadToken) return null;
+          this.bundle = bundle;
+          const r = this.resolve(bundle, id);
+          if (!r) {
+            this.notFound = true;
+            throw new Error('place');
+          }
+          return this.fetchJson(r.url).then(raw => ({ r: r, raw: raw }));
+        })
+        .then(x => {
+          if (!x || token !== this._loadToken) return;
+          this.place = this.normalize(x.raw, x.r);
+          this.duration = this.place.seconds || 0;
+          this.currentTime = 0;
+          this.following = true;
+          this.seekBlocked = false;
+          this.loading = false;
+          this.preloadAround(0);
+        })
+        .catch(() => {
+          if (token !== this._loadToken) return;
+          this.loading = false;
+          this.failed = true;
+        });
+    },
+
+    // Один вид для обоих форматов:
+    //   paras  [{ s, text, w: [[слово с пробелом после него, начало, конец]] }]
+    //   slides [{ at, src }]
+    // В новом формате слово несёт свой пробел (у китайского и японского его
+    // нет), старому добавляем пробел сами.
+    normalize(raw, r) {
+      const paras = [];
+      const slides = [];
+      let i, k, sl;
+      if (r.kind === 'v2') {
+        const ps = raw.paragraphs || [];
+        for (i = 0; i < ps.length; i++) {
+          let text = '';
+          for (k = 0; k < ps[i].w.length; k++) text += ps[i].w[k][0];
+          paras.push({ s: ps[i].s, w: ps[i].w, text: text });
+        }
+        sl = raw.slides || [];
+        for (i = 0; i < sl.length; i++) {
+          slides.push({ at: sl[i].at, src: this.base + '/images/' + sl[i].img });
+        }
+      } else {
+        const ss = raw.segments || [];
+        for (i = 0; i < ss.length; i++) {
+          const w = [];
+          const words = ss[i].words || [];
+          for (k = 0; k < words.length; k++) w.push([words[k].w + ' ', words[k].s, words[k].e]);
+          paras.push({ s: ss[i].start, w: w, text: ss[i].text });
+        }
+        // в данных 2010 года кадры названы .jpg, на сервере лежат .webp
+        sl = raw.slides || [];
+        for (i = 0; i < sl.length; i++) {
+          slides.push({
+            at: sl[i].at,
+            src: this.legacyBase + '/images/' + r.id + '-' +
+              String(sl[i].image).replace(/\.jpe?g$/i, '.webp')
+          });
+        }
+      }
+      return Object.freeze({
+        key: r.key,
+        kind: r.kind,
+        id: r.id,
+        lang: r.lang,
+        dir: raw.rtl ? 'rtl' : 'ltr',
+        title: raw.title,
+        photos: r.photos,
+        audio: r.kind === 'v2'
+          ? this.base + '/audio/' + raw.audio
+          : this.legacyBase + '/audio/' + r.id + '.mp3',
+        seconds: r.kind === 'v2' ? raw.seconds : ((raw.audio && raw.audio.seconds) || 0),
+        paras: paras,
+        slides: slides
+      });
+    },
+
+    // ---------- синхронизация ----------
+
+    // Последний абзац, который уже начался. Между абзацами бывают паузы —
+    // берём начавшийся, иначе текст гаснет.
+    segmentAt(list, t) {
+      if (!list || !list.length) return -1;
+      let lo = 0, hi = list.length - 1, res = 0;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (list[mid].s <= t) { res = mid; lo = mid + 1; }
+        else hi = mid - 1;
+      }
+      return res;
+    },
+
+    wordAt(words, t) {
+      if (!words || !words.length || t < words[0][1]) return -1;
+      let lo = 0, hi = words.length - 1, res = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (words[mid][1] <= t) { res = mid; lo = mid + 1; }
+        else hi = mid - 1;
+      }
+      return res;
+    },
+
+    fmt(sec) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return m + ':' + (s < 10 ? '0' : '') + s;
+    },
+
+    // ---------- управление ----------
+
+    toggle() {
+      const a = this.$refs.audio;
+      if (!a) return;
+      if (a.paused) {
+        this.following = true;          // нажал play — снова ведём за собой
+        const p = a.play();
+        if (p && p.catch) p.catch(() => {});   // автоплей может быть отклонён
+      } else {
+        a.pause();
+      }
+    },
+
+    // Смена src не присылает pause — останавливаем и сбрасываем сами
+    stopAudio() {
+      const a = this.$refs.audio;
+      if (a && !a.paused) a.pause();
+      this.playing = false;
+      this.stopTicking();
+    },
+
+    seek(t) {
+      const a = this.$refs.audio;
+      if (!a) return;
+      a.currentTime = t;
+      this.currentTime = t;
+      this.following = true;
+      this.scrollToSegment(this.segmentAt(this.paras, t));
+
+      // Если сервер раздаёт mp3 без Accept-Ranges, браузер считает поток
+      // неперематываемым и молча откатывает currentTime в начало. Ошибки при
+      // этом нет нигде — проверяем результат и говорим вслух.
+      if (this._seekCheck) clearTimeout(this._seekCheck);
+      this._seekCheck = setTimeout(() => {
+        const cur = this.$refs.audio;
+        if (!cur) return;
+        if (t > 1 && Math.abs(cur.currentTime - t) > 5) this.seekBlocked = true;
+      }, 700);
+    },
+
+    nudge(delta) {
+      this.seek(Math.max(0, Math.min(this.currentTime + delta, this.duration)));
+    },
+
+    // Полоса перемотки всегда слева направо, и в арабском тоже: управление
+    // воспроизведением не отражают (оно про ход записи, а не про письмо).
+    scrub(e) {
+      const el = this.$refs.progress;
+      if (!el || !this.duration) return;
+      const r = el.getBoundingClientRect();
+      this.seek(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * this.duration);
+    },
+
+    resume() {
+      this.following = true;
+      this.scrollToSegment(this.activeIndex);
+    },
+
+    // ---------- прокрутка ----------
+
+    scrollToSegment(i) {
+      const flow = this.$refs.flow;
+      const el = flow && flow.children[i];
+      if (el) this.scrollPageTo(el);
+    },
+
+    // Страница платформы прокручивается не окном, а своим контейнером
+    // (.platon-body с overflow: scroll) — ищем ближайшего прокручиваемого предка.
+    scrollBox() {
+      let el = this.$el && this.$el.parentElement;
+      while (el && el !== document.body && el !== document.documentElement) {
+        const s = getComputedStyle(el);
+        if (/(auto|scroll|overlay)/.test(s.overflowY) &&
+            el.scrollHeight > el.clientHeight + 4) return el;
+        el = el.parentElement;
+      }
+      return null;                       // прокручивает само окно
+    },
+
+    // Своя анимация: behavior:'smooth' в части окружений молча не работает,
+    // а offsetTop врёт внутри таблиц — считаем через getBoundingClientRect
+    // (пп. 7.1 и 7.2 справочника).
+    scrollPageTo(el) {
+      const doc = document.documentElement;
+      const box = this.scrollBox();
+      const start = box ? box.scrollTop : (window.pageYOffset || doc.scrollTop || 0);
+      const viewH = box ? box.clientHeight : window.innerHeight;
+      const maxY = Math.max(0, box ? box.scrollHeight - box.clientHeight
+                                   : doc.scrollHeight - window.innerHeight);
+      const boxTop = box ? box.getBoundingClientRect().top : 0;
+      const rect = el.getBoundingClientRect();
+      const target = Math.max(0, Math.min(
+        start + (rect.top - boxTop) - (viewH / 2) + (rect.height / 2), maxY));
+      const dist = target - start;
+
+      const put = function (y) { if (box) box.scrollTop = y; else window.scrollTo(0, y); };
+      const now = function () {
+        return box ? box.scrollTop : (window.pageYOffset || doc.scrollTop || 0);
+      };
+
+      this._scrollToken = (this._scrollToken || 0) + 1;
+      const token = this._scrollToken;
+      if (this._scrollFallback) clearTimeout(this._scrollFallback);
+
+      const reduce = window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // на скрытой вкладке requestAnimationFrame не вызывается
+      if (reduce || document.hidden || Math.abs(dist) < 4 || !window.requestAnimationFrame) {
+        put(target);
+        return;
+      }
+
+      const t0 = Date.now();
+      const dur = 420;
+      const step = () => {
+        if (token !== this._scrollToken) return;
+        const p = Math.min(1, (Date.now() - t0) / dur);
+        const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        put(start + dist * e);
+        if (p < 1) window.requestAnimationFrame(step);
+      };
+      window.requestAnimationFrame(step);
+
+      // если rAF так и не тикнул — доводим сами
+      this._scrollFallback = window.setTimeout(() => {
+        if (token !== this._scrollToken) return;
+        if (Math.abs(now() - target) > 2) put(target);
+      }, dur + 120);
+    },
+
+    // ---------- события ----------
+
+    onIntent() {
+      if (this.playing && this.following) this.following = false;
+      // гасим свою анимацию, чтобы не тянуть страницу против пользователя
+      this._scrollToken = (this._scrollToken || 0) + 1;
+    },
+
+    onVisibility() {
+      const a = this.$refs.audio;
+      if (!document.hidden && a) {
+        this.currentTime = a.currentTime;   // пока вкладка скрыта, rAF не тикал
+        if (this.playing) this.startTicking();
+      }
+    },
+
+    onMeta(e) { this.duration = e.target.duration || this.duration; },
+
+    // timeupdate стреляет 4 раза в секунду — для подсветки слов рвано.
+    // Пока играет, идём по rAF; timeupdate оставляем для перемоток на паузе
+    // и для скрытой вкладки, где rAF не вызывается.
+    onTimeUpdate(e) {
+      if (!this.playing || document.hidden) this.currentTime = e.target.currentTime;
+    },
+
+    onPlay() { this.playing = true; this.startTicking(); },
+    onPause() { this.playing = false; this.stopTicking(); },
+
+    startTicking() {
+      this.stopTicking();
+      if (!window.requestAnimationFrame) return;
+      const tick = () => {
+        if (!this.playing) return;
+        const a = this.$refs.audio;
+        if (a) this.currentTime = a.currentTime;
+        this._raf = window.requestAnimationFrame(tick);
+      };
+      this._raf = window.requestAnimationFrame(tick);
+    },
+
+    stopTicking() {
+      if (this._raf) {
+        window.cancelAnimationFrame(this._raf);
+        this._raf = null;
+      }
+    },
+
+    // Соседние кадры тянем заранее, иначе при смене мигнёт пустотой
+    preloadAround(i) {
+      const sl = this.place ? this.place.slides : null;
+      if (!sl) return;
+      for (let k = Math.max(0, i); k <= i + 3 && k < sl.length; k++) {
+        const im = new Image();
+        im.src = sl[k].src;
+      }
+    }
+  }
+}

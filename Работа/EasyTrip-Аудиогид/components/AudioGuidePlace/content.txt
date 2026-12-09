@@ -1,0 +1,117 @@
+<div class="agp-root" v-if="activePlace" :dir="rtl ? 'rtl' : 'ltr'" :lang="uiLang">
+  <div class="agp-wrap">
+
+    <div class="agp-top" v-if="bundle">
+      <a class="agp-backLink" :href="listHref" @click="toList">{{ backArrow }} {{ t.allPlaces }}</a>
+      <label class="agp-lang">
+        <span class="agp-langLabel">{{ t.language }}</span>
+        <select class="agp-select" :value="curLang" @change="setLang($event.target.value)">
+          <option v-for="o in langOptions" :key="o.code" :value="o.code">{{ o.name }}</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="agp-state" v-if="loading">{{ t.loading }}</div>
+    <div class="agp-state agp-state--err" v-else-if="failed">{{ notFound ? t.notFound : t.error }}</div>
+
+    <template v-else-if="place">
+
+      <div class="agp-head">
+        <p class="agp-kicker">{{ t.guide }}</p>
+        <h1 class="agp-title" :lang="place.lang" :dir="place.dir">{{ place.title }}</h1>
+        <p class="agp-hint">{{ fmtN('photos', place.photos) }} · {{ t.hint }}</p>
+        <p class="agp-note" v-if="note">{{ note }}</p>
+        <p class="agp-warn" v-if="seekBlocked">{{ t.noseek }}</p>
+      </div>
+
+      <!-- Липкая полоса: название и плеер всегда на виду. Слева направо и в
+           арабском: управление воспроизведением не отражают. -->
+      <div class="agp-dock" dir="ltr">
+        <button
+          type="button"
+          class="agp-play"
+          :aria-label="playing ? t.pause : t.listen"
+          @click="toggle">
+          <svg v-if="playing" class="agp-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="3" y="2" width="3.6" height="12" rx="1"></rect>
+            <rect x="9.4" y="2" width="3.6" height="12" rx="1"></rect>
+          </svg>
+          <svg v-else class="agp-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M4.5 2.3v11.4c0 .6.6.9 1.1.6l9-5.7c.5-.3.5-1 0-1.3l-9-5.7c-.5-.3-1.1 0-1.1.7z"></path>
+          </svg>
+          <span class="agp-playText" :lang="uiLang">{{ playing ? t.pause : t.listen }}</span>
+        </button>
+
+        <span class="agp-dockTitle" :lang="place.lang" :dir="place.dir">{{ place.title }}</span>
+
+        <div class="agp-progress"
+             ref="progress"
+             role="slider"
+             :aria-valuemin="0"
+             :aria-valuemax="ariaMax"
+             :aria-valuenow="ariaNow"
+             :aria-label="t.progress"
+             tabindex="0"
+             @click="scrub"
+             @keydown.left.prevent="nudge(-10)"
+             @keydown.right.prevent="nudge(10)">
+          <div class="agp-progressFill" :style="{ width: progressPct + '%' }"></div>
+        </div>
+
+        <span class="agp-time">{{ fmt(currentTime) }} / {{ fmt(duration) }}</span>
+      </div>
+
+      <div class="agp-body">
+        <div class="agp-stage">
+          <div class="agp-frame">
+            <transition name="agp-fade">
+              <img v-if="currentImage"
+                   :key="currentImage"
+                   :src="currentImage"
+                   :alt="place.title"
+                   class="agp-photo"
+                   decoding="async">
+            </transition>
+          </div>
+        </div>
+
+        <div class="agp-flow" ref="flow" :lang="place.lang" :dir="place.dir">
+          <div v-for="(p, i) in paras"
+               :key="i"
+               class="agp-seg"
+               :class="{ 'is-active': i === activeIndex, 'is-past': i < activeIndex }"
+               @click="seek(p.s)">
+
+            <button type="button"
+                    class="agp-stamp"
+                    dir="ltr"
+                    :aria-label="t.seekTo + ' ' + fmt(p.s)"
+                    @click.stop="seek(p.s)">{{ fmt(p.s) }}</button>
+
+            <!-- Слова несут свой пробел (у китайского и японского его нет),
+                 поэтому между span ничего не ставим. -->
+            <p v-if="i === activeIndex && p.w.length" class="agp-text"><span v-for="(w, j) in p.w" :key="j" class="agp-w" :class="{ 'is-spoken': j <= activeWord }">{{ w[0] }}</span></p>
+            <p v-else class="agp-text">{{ p.text }}</p>
+          </div>
+        </div>
+      </div>
+
+      <transition name="agp-pill">
+        <button v-if="playing && !following"
+                type="button"
+                class="agp-pill"
+                @click="resume">{{ t.back }}</button>
+      </transition>
+
+      <audio ref="audio"
+             :src="place.audio"
+             preload="metadata"
+             @timeupdate="onTimeUpdate"
+             @loadedmetadata="onMeta"
+             @play="onPlay"
+             @pause="onPause"
+             @ended="onPause"></audio>
+
+    </template>
+  </div>
+</div>

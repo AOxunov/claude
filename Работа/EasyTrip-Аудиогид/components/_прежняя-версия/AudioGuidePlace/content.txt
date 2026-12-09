@@ -1,0 +1,103 @@
+<div class="agp-root" v-if="activePlace">
+  <div class="agp-wrap">
+
+    <div class="agp-state" v-if="loading">{{ t.loading }}</div>
+    <div class="agp-state agp-state--err" v-else-if="failed">{{ t.error }}</div>
+
+    <template v-else-if="place">
+
+      <div class="agp-head">
+        <p class="agp-kicker">{{ t.kicker }}</p>
+        <h1 class="agp-title">{{ place.title }}</h1>
+        <p class="agp-hint">{{ place.photos.total }} {{ t.photos }} · {{ t.hint }}</p>
+        <p class="agp-warn" v-if="seekBlocked">{{ t.noseek }}</p>
+      </div>
+
+      <!-- Липкая полоса: название и плеер всегда на виду.
+           Целиком шапку лепить нельзя — подпись, крупный заголовок и строка
+           про фотографии съели бы треть экрана. -->
+      <div class="agp-dock">
+        <button
+          type="button"
+          class="agp-play"
+          :aria-label="playing ? t.pause : t.listen"
+          @click="toggle">
+          <span class="agp-playIcon" aria-hidden="true">{{ playing ? '❚❚' : '▶' }}</span>
+          <span class="agp-playText">{{ playing ? t.pause : t.listen }}</span>
+        </button>
+
+        <span class="agp-dockTitle">{{ place.title }}</span>
+
+        <div class="agp-progress"
+             ref="progress"
+             role="slider"
+             :aria-valuemin="0"
+             :aria-valuemax="ariaMax"
+             :aria-valuenow="ariaNow"
+             :aria-label="t.progress"
+             tabindex="0"
+             @click="scrub"
+             @keydown.left.prevent="nudge(-10)"
+             @keydown.right.prevent="nudge(10)">
+          <div class="agp-progressFill" :style="{ width: progressPct + '%' }"></div>
+        </div>
+
+        <span class="agp-time">{{ fmt(currentTime) }} / {{ fmt(duration) }}</span>
+      </div>
+
+      <div class="agp-body">
+        <div class="agp-stage">
+          <div class="agp-frame">
+            <transition name="agp-fade">
+              <img v-if="currentImage"
+                   :key="currentImage"
+                   :src="currentImage"
+                   :alt="place.title"
+                   class="agp-photo"
+                   decoding="async">
+            </transition>
+          </div>
+        </div>
+
+        <div class="agp-flow" ref="flow">
+          <div v-for="(seg, i) in segments"
+               :key="i"
+               class="agp-seg"
+               :class="{ 'is-active': i === activeIndex, 'is-past': i < activeIndex }"
+               @click="seek(seg.start)">
+
+            <button type="button"
+                    class="agp-stamp"
+                    :aria-label="t.seekTo + ' ' + fmt(seg.start)"
+                    @click.stop="seek(seg.start)">{{ fmt(seg.start) }}</button>
+
+            <p v-if="i === activeIndex && seg.words && seg.words.length" class="agp-text">
+              <span v-for="(w, j) in seg.words"
+                    :key="j"
+                    class="agp-w"
+                    :class="{ 'is-spoken': j <= activeWord }">{{ w.w }} </span>
+            </p>
+            <p v-else class="agp-text">{{ seg.text }}</p>
+          </div>
+        </div>
+      </div>
+
+      <transition name="agp-pill">
+        <button v-if="playing && !following"
+                type="button"
+                class="agp-pill"
+                @click="resume">↓ {{ t.back }}</button>
+      </transition>
+
+      <audio ref="audio"
+             :src="audioSrc"
+             preload="metadata"
+             @timeupdate="onTimeUpdate"
+             @loadedmetadata="onMeta"
+             @play="onPlay"
+             @pause="onPause"
+             @ended="onPause"></audio>
+
+    </template>
+  </div>
+</div>

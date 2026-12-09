@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Стенд: аудиогид по Бухаре v2</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/vue/2.7.16/vue.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/vue-router/3.6.5/vue-router.js"></script>
+<style>
+  /* Имитация раскладки платформы, снятой с боевой страницы:
+     .platon-layout  overflow: hidden
+       .platon-body  overflow: scroll   <- страница едет ЗДЕСЬ, а не в окне
+     Без этого стенд не воспроизводит ни липкую полосу, ни автоскролл. */
+  html, body { height: 100%; margin: 0; }
+  .stand-layout {
+    height: 100vh; overflow: hidden;
+    display: flex; flex-direction: column;
+    background: #fff;
+  }
+  .stand-header {
+    flex: 0 0 56px; display: flex; align-items: center; gap: 16px;
+    padding: 0 20px; background: #2f5fa8; color: #fff;
+    font: 600 16px/1 -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  .stand-body { flex: 1 1 auto; overflow: scroll; padding: 0 15px; }
+
+  .stand-panel {
+    position: fixed; right: 12px; bottom: 12px; z-index: 999;
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 560px;
+    padding: 8px 10px; border-radius: 10px;
+    background: rgba(30,26,22,.88); color: #fff;
+    font: 12px/1 -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  .stand-panel button {
+    padding: 5px 8px; border: 0; border-radius: 6px;
+    background: #3d3630; color: #fff; font: inherit; cursor: pointer;
+  }
+  .stand-panel button.on { background: #17708a; }
+  .stand-panel code { opacity: .75; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stand-err {
+    margin: 40px auto; max-width: 700px; padding: 20px;
+    border: 1px solid #d99; border-radius: 10px; background: #fee;
+    font: 14px/1.6 monospace; white-space: pre-wrap;
+  }
+</style>
+<style id="stand-css"></style>
+</head>
+<body>
+
+<div class="stand-layout">
+  <div class="stand-header">Easy Trip — имитация шапки платформы</div>
+  <div class="stand-body">
+    <div id="app">
+      <div class="stand-panel">
+        <code :title="$route.fullPath">{{ $route.fullPath }}</code>
+        <button @click="back">&larr; назад</button>
+        <span>сайт:</span>
+        <button v-for="l in ['uz','la','ru','en']" :key="l"
+                :class="{ on: site === l }"
+                @click="setSite(l)">{{ l }}</button>
+        <button @click="resetGuideLang" title="Забыть язык, выбранный в гиде">сброс языка гида</button>
+      </div>
+
+      <!-- Как на странице guide: оба компонента в одном корне, у списка
+           остался heading="Buxoro" от прошлой версии. -->
+      <div :key="'page-' + site + '-' + epoch">
+        <audio-guide-list heading="Buxoro"></audio-guide-list>
+        <audio-guide-place></audio-guide-place>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/*
+  Стенд по п.11 справочника, приведённый к боевому окружению:
+    - настоящий Vue Router (у платформы history-режим);
+    - прокрутка внутри контейнера, а не в окне;
+    - файлы данных по тем же адресам, что на easy-trip.com (serve.py).
+  Компоненты читаются из тех же трёх файлов, что уходят в конструктор.
+
+  Запуск: python serve.py   ->  http://127.0.0.1:8766/stand.html
+*/
+(function () {
+  var text = function (p) {
+    return fetch(p).then(function (r) {
+      if (!r.ok) throw new Error(p + ' -> HTTP ' + r.status);
+      return r.text();
+    });
+  };
+
+  var build = function (dir) {
+    return Promise.all([
+      text(dir + '/content.txt'),
+      text(dir + '/js.txt'),
+      text(dir + '/css.txt')
+    ]).then(function (parts) {
+      document.getElementById('stand-css').textContent += '\n' + parts[2];
+      var opts = new Function('return (' + parts[1] + ')')();   // поле js — голый объект
+      opts.template = parts[0];
+      return opts;
+    });
+  };
+
+  Promise.all([build('AudioGuideList'), build('AudioGuidePlace')])
+    .then(function (c) {
+      Vue.use(VueRouter);
+      Vue.component('audio-guide-list', c[0]);
+      Vue.component('audio-guide-place', c[1]);
+
+      var router = new VueRouter({
+        mode: 'history',
+        // база — сам файл стенда, иначе push({query}) увёл бы путь в корень
+        base: window.location.pathname,
+        routes: [{ path: '*', name: 'guide' }]
+      });
+
+      window.vm = new Vue({
+        el: '#app',
+        router: router,
+        data: {
+          site: (function () {
+            try { return localStorage.getItem('platon_locale') || 'uz'; }
+            catch (e) { return 'uz'; }
+          })(),
+          epoch: 0
+        },
+        methods: {
+          back: function () { this.$router.back(); },
+          // Смена языка сайта на платформе перерисовывает страницу — :key
+          setSite: function (l) {
+            try { localStorage.setItem('platon_locale', l); } catch (e) {}
+            this.site = l;
+          },
+          resetGuideLang: function () {
+            try { localStorage.removeItem('audioguide_lang'); } catch (e) {}
+            this.epoch++;
+          }
+        }
+      });
+    })
+    .catch(function (e) {
+      document.getElementById('app').innerHTML =
+        '<div class="stand-err">Стенд не поднялся:\n' + e.message +
+        '\n\nОткрывать нужно по http, не через file://\n' +
+        'python serve.py</div>';
+    });
+})();
+</script>
+</body>
+</html>

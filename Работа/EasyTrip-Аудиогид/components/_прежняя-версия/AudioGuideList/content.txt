@@ -1,0 +1,60 @@
+<div class="agl-root" v-if="!currentPlace">
+  <div class="agl-wrap">
+
+  <div class="agl-state" v-if="loading">{{ t.loading }}</div>
+  <div class="agl-state agl-state--err" v-else-if="failed">{{ t.error }}</div>
+
+  <template v-else>
+    <div class="agl-head">
+      <p class="agl-kicker">{{ t.kicker }}</p>
+      <h1 class="agl-title">{{ heading }}</h1>
+      <p class="agl-lead">
+        {{ places.length }} {{ t.places }} · {{ totalMinutes }} {{ t.minutes }} ·
+        {{ totalPhotos }} {{ t.photos }}
+      </p>
+    </div>
+
+    <ul class="agl-grid">
+      <li v-for="p in places" :key="p.id" class="agl-cell">
+
+        <a v-if="hrefPattern"
+           class="agl-card"
+           :href="hrefFor(p)"
+           @click="open(p, $event)">
+          <span class="agl-thumb">
+            <img class="agl-img"
+                 :src="thumbUrl(p)"
+                 :alt="p.title"
+                 loading="lazy"
+                 decoding="async">
+            <span class="agl-badge">{{ minutes(p.seconds) }} {{ t.min }}</span>
+          </span>
+          <span class="agl-meta">
+            <span class="agl-name">{{ p.title }}</span>
+            <span class="agl-sub">{{ p.photos.total }} {{ t.photos }}</span>
+          </span>
+        </a>
+
+        <button v-else
+                type="button"
+                class="agl-card"
+                @click="$emit('select', p)">
+          <span class="agl-thumb">
+            <img class="agl-img"
+                 :src="thumbUrl(p)"
+                 :alt="p.title"
+                 loading="lazy"
+                 decoding="async">
+            <span class="agl-badge">{{ minutes(p.seconds) }} {{ t.min }}</span>
+          </span>
+          <span class="agl-meta">
+            <span class="agl-name">{{ p.title }}</span>
+            <span class="agl-sub">{{ p.photos.total }} {{ t.photos }}</span>
+          </span>
+        </button>
+
+      </li>
+    </ul>
+  </template>
+  </div>
+</div>

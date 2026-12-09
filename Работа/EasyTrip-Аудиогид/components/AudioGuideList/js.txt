@@ -1,0 +1,319 @@
+{
+  // На странице guide у компонента с прошлой версии стоит heading="Buxoro".
+  // Заголовок теперь переводится сам (ui.city из places.json), атрибут не
+  // нужен: гасим, чтобы не падал в разметку корня.
+  inheritAttrs: false,
+
+  props: {
+    // Новый гид (10 языков) и старый (2010 год, только английский)
+    base:        { type: String, default: '/store/api/v1/file/audio-gid/v2' },
+    legacyBase:  { type: String, default: '/store/api/v1/file/audio-gid' },
+    // Запасной шаблон ссылки, если роутера нет. {id} подставится слагом места.
+    hrefPattern: { type: String, default: '?place={id}' }
+  },
+
+  data() {
+    // Подписи до загрузки places.json. Полный словарь на 10 языков лежит в
+    // нём самом (ключ ui): новый язык или правка подписи не трогают компонент.
+    // Буквы вне Windows-1251 записаны \u-кодами (п.7.6 справочника).
+    const BOOT = {
+      uz: { loading: 'Юкланмо\u049bда…', error: 'Маълумотни юклаб бўлмади' },
+      la: { loading: 'Yuklanmoqda…', error: 'Ma’lumotni yuklab bo‘lmadi' },
+      ru: { loading: 'Загрузка…', error: 'Не удалось загрузить данные' },
+      en: { loading: 'Loading…', error: 'Could not load the data' }
+    };
+
+    let site = 'uz';
+    try {
+      site = localStorage.getItem('platon_locale') || 'uz';
+    } catch (e) { /* приватный режим — остаёмся на умолчании */ }
+
+    return {
+      BOOT: Object.freeze(BOOT),
+      site: site,                     // локаль сайта: uz (кириллица), la, ru, en
+      lang: this.wantedLang(site),    // язык гида — один из десяти
+      fallbackPlace: '',
+      bundle: null,                   // places.json, замороженный (п.4.2)
+      loading: false,
+      failed: false
+    };
+  },
+
+  computed: {
+    // Место из адреса: у роутера спрашиваем напрямую, иначе смотрим сами.
+    currentPlace() {
+      const r = this.$route;
+      if (r && r.query) return r.query.place || '';
+      return this.fallbackPlace;
+    },
+
+    urlLang() {
+      const r = this.$route;
+      return (r && r.query && r.query.lang) ? String(r.query.lang) : '';
+    },
+
+    // Язык, который реально показываем: выбранный, если он есть в гиде
+    curLang() {
+      const langs = (this.bundle && this.bundle.langs) || [];
+      if (!langs.length || langs.indexOf(this.lang) >= 0) return this.lang;
+      return langs.indexOf('en') >= 0 ? 'en' : langs[0];
+    },
+
+    // Текст гида на узбекском — латиница. Подписи кириллицей, если сайт в
+    // кириллической локали uz, иначе латиницей, как сам текст.
+    uiKey() {
+      if (this.curLang !== 'uz') return this.curLang;
+      return this.site === 'uz' ? 'uz' : 'la';
+    },
+
+    uiLang() {
+      if (this.uiKey === 'uz') return 'uz-Cyrl';
+      if (this.uiKey === 'la') return 'uz-Latn';
+      return this.uiKey;
+    },
+
+    t() {
+      const ui = this.bundle && this.bundle.ui;
+      if (ui) return ui[this.uiKey] || ui.en || {};
+      return this.BOOT[this.uiKey] || this.BOOT.en;
+    },
+
+    langOptions() {
+      const b = this.bundle;
+      if (!b) return [];
+      const out = [];
+      for (let i = 0; i < b.langs.length; i++) {
+        out.push({ code: b.langs[i], name: this.langName(b.langs[i]) });
+      }
+      return out;
+    },
+
+    // Новые точки в порядке маршрута. Если на выбранном языке записи нет,
+    // карточка ведёт на запасной язык и подписывает его.
+    places() {
+      const b = this.bundle;
+      if (!b) return [];
+      const out = [];
+      for (let i = 0; i < b.places.length; i++) {
+        const p = b.places[i];
+        const al = this.audioLang(p.langs || {});
+        if (!al) continue;                       // ни одной записи — не показываем
+        const own = p.title[this.curLang];
+        out.push({
+          id: p.id,
+          n: out.length + 1,
+          title: own || p.title[al] || p.title.en || p.id,
+          titleLang: own ? this.curLang : al,
+          seconds: p.langs[al],
+          photos: p.photos,
+          thumb: this.base + '/thumbs/' + p.thumb,
+          other: al !== this.curLang ? this.langName(al) : ''
+        });
+      }
+      return Object.freeze(out);
+    },
+
+    // Места диска 2010 года, которые новые материалы пока не заменили
+    legacy() {
+      const b = this.bundle;
+      const list = (b && b.legacy && b.legacy.places) || [];
+      const out = [];
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        out.push({
+          id: p.id,
+          title: p.title,
+          seconds: p.seconds,
+          photos: p.photos,
+          thumb: this.legacyBase + '/thumbs/' + p.id + '-' +
+            String(p.hero).replace(/\.jpe?g$/i, '.webp')
+        });
+      }
+      return Object.freeze(out);
+    },
+
+    totalMinutes() {
+      let s = 0;
+      for (let i = 0; i < this.places.length; i++) s += this.places[i].seconds || 0;
+      return Math.round(s / 60);
+    }
+  },
+
+  watch: {
+    // ?lang= в адресе — разовое указание (например, из QR-кода на месте)
+    urlLang(v) { if (v && v !== this.lang) this.lang = v.toLowerCase(); }
+  },
+
+  mounted() {
+    this.fallbackPlace = this.readUrlPlace();
+    window.addEventListener('popstate', this.onNav);
+    window.addEventListener('audioguide:nav', this.onNav);
+    window.addEventListener('audioguide:lang', this.onLang);
+    this.load();
+  },
+
+  beforeDestroy() {
+    window.removeEventListener('popstate', this.onNav);
+    window.removeEventListener('audioguide:nav', this.onNav);
+    window.removeEventListener('audioguide:lang', this.onLang);
+  },
+
+  methods: {
+
+    // ---------- язык ----------
+    // Порядок: ?lang= в адресе -> выбор, сделанный в гиде раньше -> язык
+    // браузера, если сайт такого не предлагает (ar zh ja de fr it es) -> язык
+    // сайта (la — тот же узбекский). Вызывается из data(), поэтому без this.*
+    // реактивного: роутер уже есть, данных ещё нет.
+    wantedLang(site) {
+      try {
+        const r = this.$route;
+        let q = r && r.query ? r.query.lang : '';
+        if (!r) {
+          const m = String(window.location.search || '').match(/[?&]lang=([^&#]+)/);
+          q = m ? decodeURIComponent(m[1]) : '';
+        }
+        if (q) return String(q).toLowerCase();
+      } catch (e) { /* нет адреса — идём дальше */ }
+      try {
+        const saved = localStorage.getItem('audioguide_lang');
+        if (saved) return saved;
+      } catch (e) { /* приватный режим */ }
+      try {
+        const nav = String((navigator.languages && navigator.languages[0]) ||
+          navigator.language || '').slice(0, 2).toLowerCase();
+        if (['ar', 'zh', 'ja', 'de', 'fr', 'it', 'es'].indexOf(nav) >= 0) return nav;
+      } catch (e) { /* нет navigator */ }
+      return site === 'la' ? 'uz' : (site || 'uz');
+    },
+
+    // Выбор в переключателе запоминаем и сообщаем второму компоненту гида:
+    // список и место живут на странице одновременно.
+    setLang(l) {
+      if (!l || l === this.lang) return;
+      this.lang = l;
+      try { localStorage.setItem('audioguide_lang', l); } catch (e) { /* приватный режим */ }
+      const r = this.$route;
+      if (r && r.query && r.query.lang && this.$router) {
+        const nav = this.$router.replace({ query: Object.assign({}, r.query, { lang: l }) });
+        if (nav && nav.catch) nav.catch(function () {});
+      }
+      window.dispatchEvent(new CustomEvent('audioguide:lang', { detail: l }));
+    },
+
+    onLang(e) {
+      const l = e && e.detail;
+      if (l && l !== this.lang) this.lang = l;
+    },
+
+    langName(code) {
+      const ui = this.bundle && this.bundle.ui;
+      const k = code === 'uz' ? (this.site === 'uz' ? 'uz' : 'la') : code;
+      return (ui && ui[k] && ui[k].self) || code;
+    },
+
+    // Язык записи: выбранный, иначе запасной. Узбекам — русский (так решили
+    // для неполных узбекских версий), остальным — английский.
+    audioLang(langs) {
+      const order = this.curLang === 'uz' ? ['uz', 'ru', 'en'] : [this.curLang, 'en', 'ru'];
+      for (let i = 0; i < order.length; i++) if (langs[order[i]]) return order[i];
+      const all = Object.keys(langs);
+      return all.length ? all[0] : '';
+    },
+
+    // Число со словом: строка с {n} или формы по Intl.PluralRules
+    fmtN(key, n) {
+      let v = this.t[key];
+      if (v && typeof v === 'object') {
+        let cat = 'other';
+        try { cat = new Intl.PluralRules(this.curLang).select(n); } catch (e) { /* старый браузер */ }
+        v = v[cat] || v.other;
+      }
+      return String(v == null ? '' : v).replace('{n}', n);
+    },
+
+    minutes(sec) {
+      return Math.max(1, Math.round((sec || 0) / 60));
+    },
+
+    // ---------- навигация ----------
+    // Платформа — SPA на Vue Router, адресом владеет он: место читаем из
+    // $route, уходим через $router.push. Прямой history.pushState роутер не
+    // замечает. Ветка без роутера нужна только автономному стенду.
+    readUrlPlace() {
+      try {
+        const m = String(window.location.search || '').match(/[?&]place=([^&#]+)/);
+        return m ? decodeURIComponent(m[1]) : '';
+      } catch (e) { return ''; }
+    },
+
+    onNav() { this.fallbackPlace = this.readUrlPlace(); },
+
+    hrefFor(id) {
+      if (this.$router && this.$router.resolve && this.$route) {
+        try {
+          const q = Object.assign({}, this.$route.query, { place: id });
+          const r = this.$router.resolve({ query: q });
+          if (r && r.href) return r.href;
+        } catch (e) { /* не вышло — шаблон ниже */ }
+      }
+      return this.hrefPattern.indexOf('{id}') >= 0
+        ? this.hrefPattern.replace('{id}', encodeURIComponent(id))
+        : this.hrefPattern + encodeURIComponent(id);
+    },
+
+    // Клик по карточке меняет адрес без перезагрузки. Ссылка настоящая:
+    // средний клик и Ctrl/Cmd оставляем браузеру.
+    open(id, e) {
+      this.$emit('select', id);
+      if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.button)) return;
+      if (e) e.preventDefault();
+      if (this.$router && this.$route) {
+        const q = Object.assign({}, this.$route.query, { place: id });
+        // push на тот же адрес отклоняется как NavigationDuplicated — гасим
+        const nav = this.$router.push({ query: q });
+        if (nav && nav.catch) nav.catch(function () {});
+      } else if (window.history && window.history.pushState) {
+        window.history.pushState({}, '', this.hrefFor(id));
+        window.dispatchEvent(new Event('audioguide:nav'));
+      }
+      this.scrollTopNow();
+    },
+
+    // Страница платформы прокручивается контейнером (.platon-body), не окном
+    scrollTopNow() {
+      let el = this.$el && this.$el.parentElement;
+      while (el && el !== document.body && el !== document.documentElement) {
+        const s = getComputedStyle(el);
+        if (/(auto|scroll|overlay)/.test(s.overflowY) &&
+            el.scrollHeight > el.clientHeight + 4) { el.scrollTop = 0; return; }
+        el = el.parentElement;
+      }
+      window.scrollTo(0, 0);
+    },
+
+    // ---------- загрузка ----------
+    // Хранилище отдаёт файлы с Cache-Control: no-store, браузер их не кэширует.
+    // Разобранный json держим в памяти вкладки сами, общий кэш на оба
+    // компонента — отсюда window.
+    fetchJson(url) {
+      const box = (window.__audioGuideJson = window.__audioGuideJson || {});
+      if (box[url]) return Promise.resolve(box[url]);
+      return fetch(url)
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(d => { box[url] = Object.freeze(d); return box[url]; });
+    },
+
+    load() {
+      if (this.loading) return;          // guard от повторного запроса
+      this.loading = true;
+      this.failed = false;
+      this.fetchJson(this.base + '/data/places.json')
+        .then(data => {
+          this.bundle = data;
+          this.loading = false;
+        })
+        .catch(() => { this.loading = false; this.failed = true; });
+    }
+  }
+}

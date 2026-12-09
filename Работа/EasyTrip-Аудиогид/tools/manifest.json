@@ -1,0 +1,616 @@
+{
+ "_about": "Аудиогид Бухары v2: точки маршрута, названия, фото и их привязка к фразам английского сценария (at — фраза из EN; в других языках слайд встаёт на абзац с той же долей текста). hide_langs — языки, которые не показываем. trim — сколько секунд срезать в начале записи. legacy — старые точки 2010 года (только английский), лежат в старых папках audio-gid/*.",
+ "folder": "audio-gid/v2",
+ "langs": [
+  "uz",
+  "ru",
+  "en",
+  "ar",
+  "zh",
+  "ja",
+  "de",
+  "fr",
+  "it",
+  "es"
+ ],
+ "route": [
+  "samanid-mausoleum",
+  "ark",
+  "kalyan-minaret",
+  "ulugbek-abdulaziz",
+  "lyabi-hauz",
+  "chor-minor"
+ ],
+ "trim": {
+  "chor-minor.ja": 12.0
+ },
+ "places": {
+  "samanid-mausoleum": {
+   "title": {
+    "uz": "Somoniylar maqbarasi",
+    "ru": "Мавзолей Саманидов",
+    "en": "Samanid Mausoleum",
+    "ar": "ضريح السامانيين",
+    "zh": "萨曼王朝陵墓",
+    "ja": "サーマーン朝霊廟",
+    "de": "Samaniden-Mausoleum",
+    "fr": "Mausolée des Samanides",
+    "it": "Mausoleo dei Samanidi",
+    "es": "Mausoleo de los Samánidas"
+   },
+   "hero": "Samanid Mausoleum opening 1.jpeg",
+   "replaces": "the-ismail-samani-mausoleum",
+   "hide_langs": [],
+   "images": [
+    {
+     "file": "Samanid Mausoleum opening 1.jpeg",
+     "at": "Before you walk any closer"
+    },
+    {
+     "file": "Samanid Mausoleum opening 2.jpeg",
+     "at": "Look at the building in front of you"
+    },
+    {
+     "file": "Samanid Empire 1.jpeg",
+     "at": "ninth and tenth centuries"
+    },
+    {
+     "file": "Samanid Empire 2.jpeg",
+     "at": "Their empire included territories"
+    },
+    {
+     "file": "Samanid Empire 3.jpeg",
+     "at": "Under the Samanids"
+    },
+    {
+     "file": "Mausoleum Architecture.jpeg",
+     "at": "traditionally associated with his family"
+    },
+    {
+     "file": "interior 2.jpeg",
+     "at": "built over the grave of his father"
+    },
+    {
+     "file": "Mausoleum Architecture 2.jpeg",
+     "at": "Now walk a little closer"
+    },
+    {
+     "file": "dome.jpeg",
+     "at": "a cube topped by a dome"
+    },
+    {
+     "file": "interior dome.jpeg",
+     "at": "transform a square room"
+    },
+    {
+     "file": "interior (2).jpeg",
+     "at": "upper sections and corners"
+    },
+    {
+     "file": "interior 3.jpeg",
+     "at": "engineering, geometry and ornament"
+    },
+    {
+     "file": "destruction of bukhara.jpeg",
+     "at": "In 1220, the armies of Genghis Khan captured Bukhara"
+    },
+    {
+     "file": "final shot.jpeg",
+     "at": "overwhelm you with size"
+    }
+   ]
+  },
+  "ark": {
+   "title": {
+    "uz": "Buxoro Arki",
+    "ru": "Арк Бухары",
+    "en": "The Ark of Bukhara",
+    "ar": "قلعة آرك",
+    "zh": "布哈拉阿尔克城堡",
+    "ja": "ブハラのアルク城",
+    "de": "Die Ark von Buchara",
+    "fr": "L’Ark de Boukhara",
+    "it": "L’Ark di Bukhara",
+    "es": "El Ark de Bujará"
+   },
+   "hero": "ark-fortress.jpg",
+   "replaces": "the-ark-citadel",
+   "hide_langs": [],
+   "images": [
+    {
+     "file": "ark-fortress.jpg",
+     "at": "Look up at the walls in front of you"
+    },
+    {
+     "file": "ihLUj_hRFLI9wgn8i_5_eA0KOyHfFyNtv_QVzjzwTXx_xPpwbQwTpZCz2Q8PGLq.jpeg",
+     "at": "enormous walls of earth and brick"
+    },
+    {
+     "file": "TEB84UIYgRe_ZR_TH0mcSaZuI_sqAqsiBuQZh8i64izX_ammUsd7d0_nYjl7JHAjawXF3j4YPOZ.jpeg",
+     "at": "Behind these walls lived the rulers"
+    },
+    {
+     "file": "86GEzOAh_4T0ysZNTEv9ZsZt8bbGfn_nvFv9J9g_VVzMlv05yrQFGd_DC8jLf7N.jpeg",
+     "at": "war and punishment"
+    },
+    {
+     "file": "JR9Zb_Ksoeb2mUSK8EOxNrDubDDiA_gvqJ4CScPUyxQipxdbtDmQGnxL6fMUlv_377t9YxBjtxSy.jpeg",
+     "at": "Outside the walls, ordinary Bukhara"
+    },
+    {
+     "file": "60xhMx0FsS_W_3fSdLKXWQl6l4ULH7YMKMu6PlRVXj9_XuAwuQY_Mw3ZO00bpF3.jpeg",
+     "at": "Archaeological evidence"
+    },
+    {
+     "file": "1frRJM64NpE0u4h5tBSMEaFqcnzVRqVZaJ5r4SgZYvA_b8bg0wy69wq2C29dErpvrwy.jpeg",
+     "at": "founded by Siyavush"
+    },
+    {
+     "file": "JsalKL2mVZmpASnnlwQzJMB_9q_DgyhfrcLr5HK3YeFmLoko19vd_Z9CndmxWYwOYBtrsf3V.jpeg",
+     "at": "Siyavush wished to marry"
+    },
+    {
+     "file": "6o_J6QdQzoPdQJG1VcdAfNYsqBMq_W0wQH38ovKVNyDCNIkpCsnbTb_LjQS_XLu.jpeg",
+     "at": "impossible challenge"
+    },
+    {
+     "file": "BVBQuYwtJyBM7h2nwdi3FNzr0I8dhpKgov6tWiN_OBataVZQGsVcynzDx81hX0N.jpeg",
+     "at": "So Siyavush cut the hide"
+    },
+    {
+     "file": "hoiJ_opIBdxCaVTMXdKQy07s_zSaazBlxQrx7YRsicXT5jq5GwbQwQGto_55p_TnB.jpeg",
+     "at": "how high the fortress stands"
+    },
+    {
+     "file": "rLYOVJQ4EB0ALWMSOBM9RiJFBmpo3z4IXj1xLQH3ulPgARmiz8DdnNvk1G8sZKA.jpeg",
+     "at": "Earth, brick and ruins accumulated"
+    },
+    {
+     "file": "MobFNHYyqwTb_ANml2IZ7wVTmz8lDVU9_guAr2OcFQtCNpNRecJ_EuQ3wgn_mrn.jpeg",
+     "at": "Beneath your feet are traces"
+    },
+    {
+     "file": "Chenghiz khan.jpeg",
+     "at": "armies of Genghis Khan captured Bukhara"
+    },
+    {
+     "file": "destruction of bukhara.jpeg",
+     "at": "The citadel was destroyed during the Mongol conquest"
+    },
+    {
+     "file": "H2TVZxTEOfywQEpIfQvaktX_njYDNH4pUP29qi7ZmHvb9VReRZz9JlB8S0Lfc0i.jpeg",
+     "at": "Inside were palaces, reception halls"
+    },
+    {
+     "file": "F2rENUbTyxjZvgLneLOqhZ4rvtvuAAVjdlTSd1o22pyOP54_OO0tYsU_8PgK4an.jpeg",
+     "at": "entering through these gates"
+    },
+    {
+     "file": "k0fwIJo3sQWD5Ogy0gGmRwKskIszmOh19mpWR_2igD004SrN2vxSRxk94ME3ZCktDs3TpJz6f.jpeg",
+     "at": "Officials would be moving quickly"
+    },
+    {
+     "file": "PPTKxrwvn8xTmu79CbAXswxLD39EkNL7dmPaUGdkuoeOktv_ExWhBSux2GYlpge.jpeg",
+     "at": "lived the ruler"
+    },
+    {
+     "file": "W7jDa8DfLoTW_WeZVAN1GtR5S3Nn84gtBwZ_t0ESBWi4LOrREe7MFyVKDP0W_Go.jpeg",
+     "at": "The closer a person was allowed to come to him"
+    },
+    {
+     "file": "DShOXvuyy_Kn5Nu2jvxKHmn_x1UV2bvyDgx8a45pmjeIWaNxbJW4NGdpQgTLhdG.jpeg",
+     "at": "The architecture itself reflected the political order"
+    },
+    {
+     "file": "gKac_zCb31UnhKm_O6Q9Wy0kMMU9QIQW_NZ95Bnbqk2kVni_Z2AGHirPiZMQ9wF.jpeg",
+     "at": "In 1910, the last emir, Alim Khan"
+    },
+    {
+     "file": "_gvVmLoFmOP8TXSKEyrElHX4RoDv8kTB0YuGEepBjrwPwtzDTsR5H_k6NDvnhw1mkRW05.jpeg",
+     "at": "Russian influence had grown"
+    },
+    {
+     "file": "cMizUkrF_LsrcZCxPwER_mSKFR2_WCb8Y3Joqp_JOz_Z1NVwoseEfngsii4_3nJ.jpeg",
+     "at": "Then, in 1920, the old order collapsed"
+    },
+    {
+     "file": "F0j3BslOKyXH3UM9daTDbV7yQr0rwqJj78n9s7Zl5W9HU2zvJBLMqQyQ9wm0KyW.jpeg",
+     "at": "Soviet forces attacked Bukhara"
+    },
+    {
+     "file": "LMtFokD362Cam9gG5exMzZHDVl3LGDzCCaPT0j_aTT4umfepIXFG0IyB0FLXv7l.jpeg",
+     "at": "The emir fled"
+    },
+    {
+     "file": "IIw_68zwr0iyQplyHQKEGVN33AIDk6sepRlowOnaEsXOzWL6uCIFSI_cl4wUJnfiVg7q7aujaY.jpeg",
+     "at": "The Ark was badly damaged"
+    },
+    {
+     "file": "Lb0OFa4gGAoQO1KBIWxIYf7uv3QJj5GfeW8HRVVwPcFjzaOHLOSCkkRb8M63WD4.jpeg",
+     "at": "wooden buildings burned"
+    },
+    {
+     "file": "33PvYGa1sWTiVqnDLo0a0JqJ7Lt3tfStoTaXH79x63Qf0cVN5kPQAPWiZV_SuVg.jpeg",
+     "at": "Documents connected to the emirate"
+    },
+    {
+     "file": "zJomBIwccQmGrUTRsiEZ9jI6SBsdg0e9yeOQWndIfBZASx0xg3jYBj8NOFafI5l.jpeg",
+     "at": "look at the walls one more time"
+    },
+    {
+     "file": "GWRsz2fIoRTM3GCVL_zj1e2_iJsLEq18dpQDS_BP_XASwauWIqPQTpy9WKeaLBBq16W35.jpeg",
+     "at": "A merchant arriving after a long journey"
+    },
+    {
+     "file": "x2hvCO0LG6qotlQOVb0JhCfpOAPmqdVs0bRYbGaY0SbvqrVeEZ2XnSzLYLV5ZNs.jpeg",
+     "at": "A prisoner being led inside"
+    },
+    {
+     "file": "y2uZnPJdz6QmYfTxQV7cQPUppmRoEl3APfy5xTJIOHuAlmxOPGaAqcxextaI_mhMebxXtXZqL80Aee.jpeg",
+     "at": "A family seeking safety during an invasion"
+    },
+    {
+     "file": "5YPrKG965K2z4xaeaM_qsKO0K1R87agPeXlWvM_khtDPaqYAOMK1kis1CIdSZK9S.jpeg",
+     "at": "Still standing above Bukhara"
+    }
+   ]
+  },
+  "kalyan-minaret": {
+   "title": {
+    "uz": "Kalon minorasi",
+    "ru": "Минарет Калян",
+    "en": "Kalyan Minaret",
+    "ar": "مئذنة كاليان",
+    "zh": "卡扬宣礼塔",
+    "ja": "カラーン・ミナレット",
+    "de": "Kalyan-Minarett",
+    "fr": "Minaret Kalyan",
+    "it": "Minareto Kalyan",
+    "es": "Minarete Kalyan"
+   },
+   "hero": "TKjpMFKO2W_BXoJxpmtX1W1OHUTe39URF48P2Hwa5QWks4_zV6V5a7QxaWykIFoymkn7Z9mz5x67G.jpeg",
+   "replaces": "poi-kalyan-ensemble",
+   "hide_langs": [],
+   "images": [
+    {
+     "file": "90h9LfQfaXGxATqS3ah9WXQZGEXBfWvQFqwhm6nxj8JYNJqv3oJ8Ql5BkkMOgMH5Pe.jpeg",
+     "at": "take a few steps back"
+    },
+    {
+     "file": "GSzAg6V7jQfjDQt1KkjSqXsB6oRTzmW5TBGIO5_EcZBaJPse6ASD4mBP0eZAi_t.jpeg",
+     "at": "Now look up."
+    },
+    {
+     "file": "GtwY4b_hDuxaBrUbQqEWVsyggzln5JkjVeEN7CQlWepHfk3YftNUhMLKDMbbfgz3erbr.jpeg",
+     "at": "Rising almost 47 metres"
+    },
+    {
+     "file": "iPEMF5zzoj_GqN9OlfKB_mIClW5EfSMwjaOZ4F33g4TbIikJNXy47LHWGO_2GSMETEhGRfL0BOyP.jpeg",
+     "at": "For nearly nine hundred years"
+    },
+    {
+     "file": "Chenghiz khan.jpeg",
+     "at": "Genghis Khan."
+    },
+    {
+     "file": "destruction of bukhara 2.jpeg",
+     "at": "In 1220, Mongol armies reached Bukhara"
+    },
+    {
+     "file": "destruction if bukhara 2.jpeg",
+     "at": "captured and devastated"
+    },
+    {
+     "file": "eMXQharU7_QU6OpFzIHbq8wpueoGJGK6r0TBeH7EVHHlb6gf_FhqzUdT3P_MyjD.jpeg",
+     "at": "looked towards its top"
+    },
+    {
+     "file": "6w6gE_NdAj4BIodyZA16RperuLrJTmtKDiqE3_8oQqLOwCd1_qnKIJUEQjVvBXZNxyD4xLnoP.jpeg",
+     "at": "built in 1127"
+    },
+    {
+     "file": "ioSRgxT3pkeJq_slgFAim850smQjyh9wWOZ2csMd0a_r_mCRhQ5bHxCfWb0lmRQt4AQ.jpeg",
+     "at": "Bands of baked brick"
+    },
+    {
+     "file": "WPJMIXPGyIka8fWQd8jMVdpzCioS_4I2lXXzskcU74dJBq7s5SF6LuHlxnL1d0ENS.jpeg",
+     "at": "The bricks themselves create the ornament"
+    },
+    {
+     "file": "33Y6WKl078qH5Xg_oZPJZYa4o21So1eLanXPUX3y6_u3VfJeBx_0CLNMUKZNPgDZp1tN9t2.jpeg",
+     "at": "circular lantern"
+    },
+    {
+     "file": "4Yp644ixDw_4_cTLBUK6u6zZpR26mZdU4cOQFdmKZ7T9HPjBl631Q0TFwSkurMG.jpeg",
+     "at": "dense streets, markets"
+    },
+    {
+     "file": "Wq8MiLb0cIiy_jsoFH29G42hKs1sRs5a6iX5QQPTjBkrD_mfV4FKmtat5D_SEhC.jpeg",
+     "at": "A watchtower."
+    },
+    {
+     "file": "6HYV8otBI4UNaRkObX3y_h35o5H7xQiyMFcRLCHkda3RZ4i1Ywu5p6Bd2YF7shJ.jpeg",
+     "at": "dramatic centre of the Poi-Kalyan ensemble"
+    },
+    {
+     "file": "vHyG1zszIafI6rWvt8FzrgmgyU4Rv2HbRAiJg9ZbyUFhO_3zuU9JmVkd0drpeAq.jpeg",
+     "at": "enormous Kalyan Mosque"
+    },
+    {
+     "file": "XBBM9Iz2PZFT2jgyZkBUbL218xy36_OiT6V_7NCsUNDlu8xcwlXKe_x9H4x0P6By.jpeg",
+     "at": "Mir-i-Arab Madrasa, with its turquoise domes"
+    },
+    {
+     "file": "COYpSpzNC1GarBvTMNgYAv6s4tWtr1AqojM22tCaLA_d2YYhr9_AYJM8jiKmKWFdyE5YHGeaS.jpeg",
+     "at": "belong largely to the great rebuilding"
+    },
+    {
+     "file": "61f_VaLaVb5hTGtqZyOfIwNGO98rmBW_yg_dDGalN1nxR4TO_MhKeT9Ot8Z3gQWuzn1n16.jpeg",
+     "at": "merchants of the Silk Road"
+    },
+    {
+     "file": "j5SKL_NDBB5i83VrdXRP2r9OeS8Oaq2Lt_h73RStg7fMto9eUfw5COmhE8C_q1qJj0FoFeqj1h9C.jpeg",
+     "at": "call to prayer"
+    },
+    {
+     "file": "YtKR5kQ3EYcP3Mho3LeVsGg5MhbSTQheLfGS8ncb3dXUz5jbQlDo1f_oPh31MhIcvlZEaY.jpeg",
+     "at": "survived while standing almost 47 metres"
+    },
+    {
+     "file": "TKjpMFKO2W_BXoJxpmtX1W1OHUTe39URF48P2Hwa5QWks4_zV6V5a7QxaWykIFoymkn7Z9mz5x67G.jpeg",
+     "at": "Look up."
+    }
+   ]
+  },
+  "ulugbek-abdulaziz": {
+   "title": {
+    "uz": "Ulug‘bek va Abdulazizxon madrasalari",
+    "ru": "Медресе Улугбека и Абдулазиз-хана",
+    "en": "Ulugbek and Abdulaziz Khan Madrasahs",
+    "ar": "مدرستا أولوغ بيك وعبد العزيز خان",
+    "zh": "兀鲁伯与阿卜杜勒阿齐兹汗经学院",
+    "ja": "ウルグベク・マドラサとアブドゥルアジズ・ハン・マドラサ",
+    "de": "Medresen von Ulugbek und Abdulaziz Khan",
+    "fr": "Médersas d’Ouloug Beg et d’Abdulaziz Khan",
+    "it": "Madrase di Ulugbek e Abdulaziz Khan",
+    "es": "Madrasas de Ulugbek y Abdulaziz Jan"
+   },
+   "hero": "Ulugbek Madrasasi.jpeg",
+   "replaces": [
+    "ulughbek-madrassah",
+    "abdul-aziz-khan-madrassah"
+   ],
+   "hide_langs": [],
+   "images": [
+    {
+     "file": "Ulugbek Madrasasi.jpeg",
+     "at": "Stand in the space between"
+    },
+    {
+     "file": "architechtual details.jpeg",
+     "at": "a gateway that is calm"
+    },
+    {
+     "file": "inner courtyard.jpeg",
+     "at": "Two schools of learning"
+    },
+    {
+     "file": "ulugbek-madrassah.jpg",
+     "at": "Turn towards the Ulugbek Madrasah"
+    },
+    {
+     "file": "QFi3u6VIQpqLHLrlaIKgCsupJbNEKCaw8kA2fnZ0S7bGnkN6CEAtzc3hpDg5Z_l.jpeg",
+     "at": "carrying manuscripts"
+    },
+    {
+     "file": "inscriptions and ornaments.jpeg",
+     "at": "inscription in Arabic"
+    },
+    {
+     "file": "details.jpeg",
+     "at": "set into the tilework"
+    },
+    {
+     "file": "Abdulaziz Khan Madrasa.jpeg",
+     "at": "Face the Abdulaziz Khan Madrasah"
+    }
+   ]
+  },
+  "lyabi-hauz": {
+   "title": {
+    "uz": "Labi Hovuz",
+    "ru": "Ансамбль Ляби-Хауз",
+    "en": "Lyabi-Hauz Ensemble",
+    "ar": "مجمّع لابي حوض",
+    "zh": "拉比哈乌兹建筑群",
+    "ja": "ラビ・ハウズ建築群",
+    "de": "Lyabi-Hauz-Ensemble",
+    "fr": "Ensemble de Lyabi-Hauz",
+    "it": "Complesso di Lyabi-Hauz",
+    "es": "Conjunto de Lyabi-Hauz"
+   },
+   "hero": "Historic Reservoir.jpeg",
+   "replaces": "lyabi-hauz-ensemble",
+   "hide_langs": [
+    "uz"
+   ],
+   "images": [
+    {
+     "file": "GOlQGtlquU32iCCgQhUlLH8Lus7NAoyXMALRR6eNKSHzmEfWzbuQosBCNAUHKY7lQQ6781cezHv.jpeg",
+     "at": "Imagine standing in this very spot"
+    },
+    {
+     "file": "kYQx9kQHuOxf_ISkfav_VA_YfoOGKYmeYxZm3_oqvdTbySp_qZMCvNE_Ik_8sSV.jpeg",
+     "at": "Merchants are discussing prices"
+    },
+    {
+     "file": "Historic Reservoir.jpeg",
+     "at": "A pool."
+    },
+    {
+     "file": "9zzgcw2LGIFSIepJgpvPXB4_xMRU2pWs7MCZ6je9_2uwIKYOqnCk7GSvBKA9jL8.jpeg",
+     "at": "arriving here after a long journey"
+    },
+    {
+     "file": "Kukeldash .jpeg",
+     "at": "Kukeldash Madrasah"
+    },
+    {
+     "file": "Nadir Divan Begi.jpeg",
+     "at": "Nadir Divan-Begi Khanqah"
+    },
+    {
+     "file": "Divan Begi Madrasa.jpeg",
+     "at": "find the Nadir Divan-Begi Madrasah"
+    },
+    {
+     "file": "Birds and sun.jpeg",
+     "at": "images of birds"
+    },
+    {
+     "file": "Closing athmosphere.jpeg",
+     "at": "take a slow walk around the pool"
+    }
+   ]
+  },
+  "chor-minor": {
+   "title": {
+    "uz": "Chor Minor",
+    "ru": "Чор-Минор",
+    "en": "Chor Minor",
+    "ar": "تشور مينور",
+    "zh": "恰尔米诺尔",
+    "ja": "チョル・ミノル",
+    "de": "Chor Minor",
+    "fr": "Chor Minor",
+    "it": "Chor Minor",
+    "es": "Chor Minor"
+   },
+   "hero": "Chor-minor_bukhara.jpg",
+   "replaces": "chor-minor-mardassa",
+   "hide_langs": [],
+   "images": [
+    {
+     "file": "neighbourhood surroundings.jpeg",
+     "at": "walking down a quiet lane"
+    },
+    {
+     "file": "Chor-minor_bukhara.jpg",
+     "at": "Four towers."
+    },
+    {
+     "file": "uzbekistan_bukhara_chor-minor-madrasah-2.jpg",
+     "at": "Look at the structure in front of you"
+    },
+    {
+     "file": "61f_VaLaVb5hTGtqZyOfIwNGO98rmBW_yg_dDGalN1nxR4TO_MhKeT9Ot8Z3gQWuzn1n16.jpeg",
+     "at": "Caravans still arrive"
+    },
+    {
+     "file": "minor close up.jpg",
+     "at": "glazed tiles near the top"
+    },
+    {
+     "file": "uzbekistan-chor-minor-madrassah-tower-cjlmx799r7peix2a.jpg",
+     "at": "Each tower is decorated differently"
+    },
+    {
+     "file": "Chor-minor_bukhara.jpg",
+     "at": "take one last look at the four turquoise domes"
+    }
+   ]
+  }
+ },
+ "legacy": {
+  "folder": "audio-gid",
+  "lang": "en",
+  "source": "Bukhara_eng.exe (BukharaSoft, 2010)",
+  "places": [
+   {
+    "id": "welcome-to-bukoroi-sharif",
+    "title": "Welcome to Bukoroi Sharif",
+    "hero": "002.jpg",
+    "seconds": 324.0,
+    "photos": 65
+   },
+   {
+    "id": "sitorai-mohi-khossa",
+    "title": "Sitorai Mohi Khossa",
+    "hero": "001.jpg",
+    "seconds": 129.4,
+    "photos": 26
+   },
+   {
+    "id": "magoki-attori-mosque",
+    "title": "Magoki Attori mosque",
+    "hero": "001.jpg",
+    "seconds": 138.4,
+    "photos": 28
+   },
+   {
+    "id": "chasm-ayub",
+    "title": "Chasm Ayub",
+    "hero": "001.jpg",
+    "seconds": 76.4,
+    "photos": 16
+   },
+   {
+    "id": "city-wall-and-the-gates",
+    "title": "City Wall and the Gates",
+    "hero": "001.jpg",
+    "seconds": 109.8,
+    "photos": 22
+   },
+   {
+    "id": "bahouddin-naqshband",
+    "title": "Bahouddin Naqshband",
+    "hero": "001.jpg",
+    "seconds": 128.7,
+    "photos": 20
+   },
+   {
+    "id": "bolo-hauz-mosque",
+    "title": "Bolo Hauz Mosque",
+    "hero": "001.jpg",
+    "seconds": 115.5,
+    "photos": 23
+   },
+   {
+    "id": "chor-bakr",
+    "title": "Chor-Bakr",
+    "hero": "018.jpg",
+    "seconds": 226.3,
+    "photos": 28
+   },
+   {
+    "id": "s-boharzi-and-buyankulikhan",
+    "title": "S.Boharzi and Buyankulikhan",
+    "hero": "001.jpg",
+    "seconds": 190.2,
+    "photos": 27
+   },
+   {
+    "id": "trade-domes",
+    "title": "Trade domes",
+    "hero": "001.jpg",
+    "seconds": 114.2,
+    "photos": 23
+   }
+  ],
+  "replaced": [
+   "abdul-aziz-khan-madrassah",
+   "chor-minor-mardassa",
+   "lyabi-hauz-ensemble",
+   "poi-kalyan-ensemble",
+   "the-ark-citadel",
+   "the-ismail-samani-mausoleum",
+   "ulughbek-madrassah"
+  ]
+ },
+ "unused_images": [
+  "b4ypmbfZdmFOLsskQe7mtyJhDtMHmsgq68A3VCBkaM8eTjqYilk3WyOdhPlm7g1.jpeg",
+  "interior.jpeg",
+  "Nadir Divan Begi Madrasa.jpeg",
+  "xe_aEAvqmc9_pi9gVuAwDjtTU7j6lbYkQdtLpnv3ZNNYH25_O2VMabzhFCYeDY9tZb5S1AGCK.jpeg"
+ ]
+}

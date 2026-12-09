@@ -1,0 +1,70 @@
+<div class="agl-root" v-if="!currentPlace" :dir="t.dir || 'ltr'" :lang="uiLang">
+  <div class="agl-wrap">
+
+    <div class="agl-state" v-if="loading">{{ t.loading }}</div>
+    <div class="agl-state agl-state--err" v-else-if="failed">{{ t.error }}</div>
+
+    <template v-else-if="bundle">
+      <div class="agl-head">
+        <div class="agl-headText">
+          <p class="agl-kicker">{{ t.kicker }}</p>
+          <h1 class="agl-title">{{ t.city }}</h1>
+          <p class="agl-lead">{{ fmtN('places', places.length) }} · {{ fmtN('min', totalMinutes) }}</p>
+        </div>
+
+        <label class="agl-lang">
+          <span class="agl-langLabel">{{ t.language }}</span>
+          <select class="agl-select" :value="curLang" @change="setLang($event.target.value)">
+            <option v-for="o in langOptions" :key="o.code" :value="o.code">{{ o.name }}</option>
+          </select>
+        </label>
+      </div>
+
+      <ul class="agl-grid">
+        <li v-for="p in places" :key="p.id" class="agl-cell">
+          <a class="agl-card" :href="hrefFor(p.id)" @click="open(p.id, $event)">
+            <span class="agl-thumb">
+              <img class="agl-img"
+                   :src="p.thumb"
+                   :alt="p.title"
+                   loading="lazy"
+                   decoding="async">
+              <span class="agl-num">{{ p.n }}</span>
+              <span class="agl-badge">{{ fmtN('min', minutes(p.seconds)) }}</span>
+            </span>
+            <span class="agl-meta">
+              <span class="agl-name" :lang="p.titleLang">{{ p.title }}</span>
+              <span class="agl-sub">{{ fmtN('photos', p.photos) }}<template v-if="p.other"> · {{ p.other }}</template></span>
+            </span>
+          </a>
+        </li>
+      </ul>
+
+      <!-- Места диска 2010 года: звучат только по-английски, текст тоже английский -->
+      <template v-if="legacy.length">
+        <h2 class="agl-h2">{{ t.legacyTitle }}</h2>
+        <p class="agl-lead">{{ t.legacyLead }}</p>
+
+        <ul class="agl-grid agl-grid--legacy">
+          <li v-for="p in legacy" :key="p.id" class="agl-cell">
+            <a class="agl-card" :href="hrefFor(p.id)" @click="open(p.id, $event)">
+              <span class="agl-thumb">
+                <img class="agl-img"
+                     :src="p.thumb"
+                     :alt="p.title"
+                     loading="lazy"
+                     decoding="async">
+                <span class="agl-badge">EN · {{ fmtN('min', minutes(p.seconds)) }}</span>
+              </span>
+              <span class="agl-meta">
+                <span class="agl-name" lang="en">{{ p.title }}</span>
+                <span class="agl-sub">{{ fmtN('photos', p.photos) }}</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+      </template>
+    </template>
+
+  </div>
+</div>
