@@ -15,8 +15,8 @@ r"""Сборка аудиогида v2 для загрузки на easy-trip.co
   6. WAV -> MP3 моно 64 кбит/с, фото -> WebP 900 px, обложки -> WebP 480 px;
   7. data/places.json, data/<точка>-<язык>.json, отчёт Отчёт-сборки.md, zip.
 
-Загрузка: содержимое .build/upload/audio-gid/v2/ — в файл-менеджере в папку
-audio-gid/v2 (подпапки data, audio, images, thumbs).
+Загрузка: содержимое .build/upload/audio-gid-v2/ — в файл-менеджере в папку
+audio-gid-v2 в корне, рядом со старой audio-gid (подпапки data, audio, images, thumbs).
 
 Запуск:  python build.py [--src <папка исходников>] [--device cuda|cpu] [--no-audio]
 """
@@ -487,7 +487,7 @@ def main():
     zpath = os.path.join(BUILD, 'audio-gid-v2.zip')
     with zipfile.ZipFile(zpath + '.tmp', 'w', zipfile.ZIP_STORED) as z:
         for rel in sorted(expected):
-            z.write(os.path.join(out_root, *rel.split('/')), 'v2/' + rel)
+            z.write(os.path.join(out_root, *rel.split('/')), man['folder'] + '/' + rel)
     os.replace(zpath + '.tmp', zpath)
     size = sum(os.path.getsize(os.path.join(out_root, *r.split('/'))) for r in expected)
     log('готово: %d файлов, %.1f МБ -> %s' % (len(expected), size / 1e6, out_root))

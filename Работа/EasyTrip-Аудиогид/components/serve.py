@@ -3,7 +3,7 @@ r"""
 Локальный сервер стенда: раздаёт файлы по тем же адресам, что и easy-trip.com,
 поэтому компоненты проверяются с адресами по умолчанию, без подмены.
 
-  /store/api/v1/file/audio-gid/v2/...  ->  ../.build/upload/audio-gid/v2/  (новая сборка)
+  /store/api/v1/file/audio-gid-v2/...  ->  ../.build/upload/audio-gid-v2/  (новая сборка)
   /store/api/v1/file/audio-gid/...     ->  папка старого гида 2010 года (--legacy)
   всё остальное                         ->  эта папка (stand.html, компоненты)
 
@@ -23,7 +23,7 @@ import urllib.parse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BUILD_V2 = os.path.join(os.path.dirname(HERE), '.build', 'upload', 'audio-gid', 'v2')
+BUILD_V2 = os.path.join(os.path.dirname(HERE), '.build', 'upload', 'audio-gid-v2')
 LEGACY_DEFAULT = r'C:\Users\pro10\Downloads\Bukhara_extracted\upload-flat'
 RANGE_RE = re.compile(r'bytes=(\d*)-(\d*)')
 ROUTES = []          # (префикс адреса, папка на диске), длинные префиксы первыми
@@ -101,7 +101,7 @@ def main():
     ap.add_argument('--port', type=int, default=8766)
     ap.add_argument('--legacy', default=LEGACY_DEFAULT)
     a = ap.parse_args()
-    ROUTES[:] = [('/store/api/v1/file/audio-gid/v2/', BUILD_V2),
+    ROUTES[:] = [('/store/api/v1/file/audio-gid-v2/', BUILD_V2),
                  ('/store/api/v1/file/audio-gid/', a.legacy),
                  ('/', HERE)]
     for prefix, folder in ROUTES:

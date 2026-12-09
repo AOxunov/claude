@@ -3,7 +3,7 @@
     // Слаг места. Пусто — берём из ?place= у роутера (см. currentPlace).
     placeId:    { type: String, default: '' },
     // Новый гид (10 языков) и старый (2010 год, только английский)
-    base:       { type: String, default: '/store/api/v1/file/audio-gid/v2' },
+    base:       { type: String, default: '/store/api/v1/file/audio-gid-v2' },
     legacyBase: { type: String, default: '/store/api/v1/file/audio-gid' }
   },
 

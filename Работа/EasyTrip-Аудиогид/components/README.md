@@ -31,7 +31,7 @@ escape_cp1251.py   заменяет в js.txt буквы вне Windows-1251 н�
 
 `heading="Buxoro"` теперь ни на что не влияет: заголовок переводится сам. Можно оставить, можно убрать.
 
-1. Сначала загрузить файлы в `audio-gid/v2` (см. [[00-Обзор#Загрузка на сервер]]). Пока компоненты
+1. Сначала загрузить файлы в `audio-gid-v2` (см. [[00-Обзор#Загрузка на сервер]]). Пока компоненты
    старые, сайт их не читает.
 2. В конструкторе открыть `AudioGuideList`, заменить поля `content`, `js`, `css` содержимым
    `AudioGuideList/content.txt`, `js.txt`, `css.txt`. Сохранить.
@@ -71,7 +71,7 @@ escape_cp1251.py   заменяет в js.txt буквы вне Windows-1251 н�
 
 | Компонент | Проп | По умолчанию |
 |---|---|---|
-| оба | `base` | `/store/api/v1/file/audio-gid/v2` |
+| оба | `base` | `/store/api/v1/file/audio-gid-v2` |
 | оба | `legacyBase` | `/store/api/v1/file/audio-gid` |
 | `AudioGuideList` | `hrefPattern` | `?place={id}` — запасной шаблон ссылки, если нет роутера |
 | `AudioGuidePlace` | `placeId` | пусто — место из `?place=` |
@@ -82,7 +82,7 @@ escape_cp1251.py   заменяет в js.txt буквы вне Windows-1251 н�
 python -I serve.py
 ```
 
-Затем `http://127.0.0.1:8766/stand.html`. Сервер раздаёт сборку из `../.build/upload/audio-gid/v2` по
+Затем `http://127.0.0.1:8766/stand.html`. Сервер раздаёт сборку из `../.build/upload/audio-gid-v2` по
 тому же адресу, что на сайте, а старый гид — из `C:\Users\pro10\Downloads\Bukhara_extracted\upload-flat`
 (другая папка — `--legacy <путь>`). Панель внизу справа переключает локаль сайта и сбрасывает выбор
 языка гида.
