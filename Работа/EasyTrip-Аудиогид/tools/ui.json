@@ -23,7 +23,7 @@
   "fallback": "Бу жой ҳали ўзбек тилида ёзиб олинмаган. Эшиттирилмоқда: {b}.",
   "legacyTitle": "Шунингдек",
   "legacyLead": "Бу жойлар ҳозирча фақат инглиз тилида овозлаштирилган.",
-  "legacyNote": "Бу 2010 йилги ёзув фақат инглиз тилида мавжуд."
+  "legacyNote": "Бу жой ҳозирча фақат инглиз тилида овозлаштирилган."
  },
  "la": {
   "self": "O‘zbekcha",
@@ -48,7 +48,7 @@
   "fallback": "Bu joy hali o‘zbek tilida yozib olinmagan. Eshittirilmoqda: {b}.",
   "legacyTitle": "Shuningdek",
   "legacyLead": "Bu joylar hozircha faqat ingliz tilida ovozlashtirilgan.",
-  "legacyNote": "Bu 2010-yilgi yozuv faqat ingliz tilida mavjud."
+  "legacyNote": "Bu joy hozircha faqat ingliz tilida ovozlashtirilgan."
  },
  "ru": {
   "self": "Русский",
@@ -73,7 +73,7 @@
   "fallback": "На этом языке записи пока нет. Звучит: {b}.",
   "legacyTitle": "А также",
   "legacyLead": "Эти места пока озвучены только на английском.",
-  "legacyNote": "Эта запись 2010 года есть только на английском."
+  "legacyNote": "Это место пока озвучено только на английском."
  },
  "en": {
   "self": "English",
@@ -98,7 +98,7 @@
   "fallback": "Not yet recorded in this language. Playing: {b}.",
   "legacyTitle": "Also worth a visit",
   "legacyLead": "These places are narrated in English only for now.",
-  "legacyNote": "This 2010 recording is available in English only."
+  "legacyNote": "This place is narrated in English only for now."
  },
  "ar": {
   "self": "العربية",
@@ -124,7 +124,7 @@
   "fallback": "لا يتوفر تسجيل بهذه اللغة بعد. لغة التشغيل: {b}.",
   "legacyTitle": "وأيضًا",
   "legacyLead": "هذه الأماكن متوفرة حاليًا بالإنجليزية فقط.",
-  "legacyNote": "هذا التسجيل من عام 2010 متاح بالإنجليزية فقط."
+  "legacyNote": "هذا المكان متوفر حاليًا بالإنجليزية فقط."
  },
  "zh": {
   "self": "中文",
@@ -149,7 +149,7 @@
   "fallback": "该语言的录音暂未提供，当前播放：{b}。",
   "legacyTitle": "此外",
   "legacyLead": "这些景点目前仅提供英文解说。",
-  "legacyNote": "这段 2010 年的录音仅有英文版。"
+  "legacyNote": "该景点目前仅提供英文解说。"
  },
  "ja": {
   "self": "日本語",
@@ -174,7 +174,7 @@
   "fallback": "この言語の音声はまだありません。再生中の言語：{b}",
   "legacyTitle": "このほかにも",
   "legacyLead": "これらのスポットは現在、英語の解説のみです。",
-  "legacyNote": "この2010年の録音は英語のみです。"
+  "legacyNote": "このスポットは現在、英語の解説のみです。"
  },
  "de": {
   "self": "Deutsch",
@@ -199,7 +199,7 @@
   "fallback": "In dieser Sprache gibt es noch keine Aufnahme. Wiedergabe auf: {b}.",
   "legacyTitle": "Außerdem",
   "legacyLead": "Diese Orte gibt es vorerst nur auf Englisch.",
-  "legacyNote": "Diese Aufnahme von 2010 gibt es nur auf Englisch."
+  "legacyNote": "Diesen Ort gibt es vorerst nur auf Englisch."
  },
  "fr": {
   "self": "Français",
@@ -224,7 +224,7 @@
   "fallback": "Pas encore d’enregistrement dans cette langue. Lecture en : {b}.",
   "legacyTitle": "Et aussi",
   "legacyLead": "Ces lieux sont pour l’instant commentés uniquement en anglais.",
-  "legacyNote": "Cet enregistrement de 2010 n’existe qu’en anglais."
+  "legacyNote": "Ce lieu est pour l’instant commenté uniquement en anglais."
  },
  "it": {
   "self": "Italiano",
@@ -249,7 +249,7 @@
   "fallback": "Non c’è ancora una registrazione in questa lingua. In riproduzione: {b}.",
   "legacyTitle": "E inoltre",
   "legacyLead": "Per ora questi luoghi sono narrati solo in inglese.",
-  "legacyNote": "Questa registrazione del 2010 è disponibile solo in inglese."
+  "legacyNote": "Per ora questo luogo è narrato solo in inglese."
  },
  "es": {
   "self": "Español",
@@ -274,6 +274,6 @@
   "fallback": "Aún no hay grabación en este idioma. Se reproduce en: {b}.",
   "legacyTitle": "Y además",
   "legacyLead": "Por ahora, estos lugares solo están narrados en inglés.",
-  "legacyNote": "Esta grabación de 2010 solo está disponible en inglés."
+  "legacyNote": "Por ahora, este lugar solo está narrado en inglés."
  }
 }
