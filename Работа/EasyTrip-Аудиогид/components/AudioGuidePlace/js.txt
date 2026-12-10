@@ -17,22 +17,6 @@
       en: { loading: 'Loading…', error: 'Could not load the data' }
     };
 
-    // Подписи, исправленные после выкладки places.json: перекрывают его ключ ui.
-    // Источник — tools/ui.json; после загрузки нового places.json блок можно убрать.
-    const FIX = {
-      uz: { legacyNote: "Бу жой \u04b3озирча фа\u049bат инглиз тилида овозлаштирилган." },
-      la: { legacyNote: "Bu joy hozircha faqat ingliz tilida ovozlashtirilgan." },
-      ru: { legacyNote: "Это место пока озвучено только на английском." },
-      en: { legacyNote: "This place is narrated in English only for now." },
-      ar: { legacyNote: "\u0647\u0630\u0627 \u0627\u0644\u0645\u0643\u0627\u0646 \u0645\u062a\u0648\u0641\u0631 \u062d\u0627\u0644\u064a\u064b\u0627 \u0628\u0627\u0644\u0625\u0646\u062c\u0644\u064a\u0632\u064a\u0629 \u0641\u0642\u0637." },
-      zh: { legacyNote: "\u8be5\u666f\u70b9\u76ee\u524d\u4ec5\u63d0\u4f9b\u82f1\u6587\u89e3\u8bf4\u3002" },
-      ja: { legacyNote: "\u3053\u306e\u30b9\u30dd\u30c3\u30c8\u306f\u73fe\u5728\u3001\u82f1\u8a9e\u306e\u89e3\u8aac\u306e\u307f\u3067\u3059\u3002" },
-      de: { legacyNote: "Diesen Ort gibt es vorerst nur auf Englisch." },
-      fr: { legacyNote: "Ce lieu est pour l’instant comment\u00e9 uniquement en anglais." },
-      it: { legacyNote: "Per ora questo luogo \u00e8 narrato solo in inglese." },
-      es: { legacyNote: "Por ahora, este lugar solo est\u00e1 narrado en ingl\u00e9s." }
-    };
-
     let site = 'uz';
     try {
       site = localStorage.getItem('platon_locale') || 'uz';
@@ -40,7 +24,6 @@
 
     return {
       BOOT: Object.freeze(BOOT),
-      FIX: Object.freeze(FIX),
       site: site,                     // локаль сайта: uz (кириллица), la, ru, en
       lang: this.wantedLang(site),    // язык гида — один из десяти
       fallbackPlace: '',
@@ -102,9 +85,8 @@
 
     t() {
       const ui = this.bundle && this.bundle.ui;
-      const base = ui ? (ui[this.uiKey] || ui.en || {}) : (this.BOOT[this.uiKey] || this.BOOT.en);
-      const fix = this.FIX[this.uiKey] || this.FIX.en;
-      return ui ? Object.assign({}, base, fix) : base;
+      if (ui) return ui[this.uiKey] || ui.en || {};
+      return this.BOOT[this.uiKey] || this.BOOT.en;
     },
 
     rtl() {

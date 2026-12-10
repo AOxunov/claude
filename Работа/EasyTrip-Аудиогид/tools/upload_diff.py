@@ -73,11 +73,25 @@ def main():
     changed = sorted(r for r in cur if r in old and cur[r] != old[r])
     gone = sorted(r for r in old if r not in cur)
     todo = new + changed
+    if not todo:
+        # прошлые папки догрузки не трогаем: из них, может быть, ещё загружают
+        print('сравнение с %s: всё %d файлов уже на сервере, загружать нечего' % (
+            os.path.basename(args.base), len(cur)))
+        for r in gone:
+            print('  есть на сервере, но выпал из сборки:', r)
+        return
 
     day = datetime.date.today().isoformat()
     out_root = os.path.join(BUILD, 'upload-' + day)
     if os.path.isdir(out_root):
-        shutil.rmtree(out_root)
+        # сначала переименовать: если папка открыта (Проводник, загрузка), переименование
+        # не пройдёт целиком, и мы ничего не удалим наполовину
+        trash = out_root + '.old'
+        try:
+            os.replace(out_root, trash)
+        except OSError as e:
+            sys.exit('папка %s занята (%s) — закройте её и запустите ещё раз' % (out_root, e.strerror))
+        shutil.rmtree(trash)
     zpath = os.path.join(BUILD, '%s-%s.zip' % (folder.replace('/', '-'), day))
     size = 0
     with zipfile.ZipFile(zpath + '.tmp', 'w', zipfile.ZIP_STORED) as z:

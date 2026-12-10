@@ -23,22 +23,6 @@
       en: { loading: 'Loading…', error: 'Could not load the data' }
     };
 
-    // Подписи, исправленные после выкладки places.json: перекрывают его ключ ui.
-    // Источник — tools/ui.json; после загрузки нового places.json блок можно убрать.
-    const FIX = {
-      uz: { legacyTitle: "Шунингдек", legacyLead: "Бу жойлар \u04b3озирча фа\u049bат инглиз тилида овозлаштирилган." },
-      la: { legacyTitle: "Shuningdek", legacyLead: "Bu joylar hozircha faqat ingliz tilida ovozlashtirilgan." },
-      ru: { legacyTitle: "А также", legacyLead: "Эти места пока озвучены только на английском." },
-      en: { legacyTitle: "Also worth a visit", legacyLead: "These places are narrated in English only for now." },
-      ar: { legacyTitle: "\u0648\u0623\u064a\u0636\u064b\u0627", legacyLead: "\u0647\u0630\u0647 \u0627\u0644\u0623\u0645\u0627\u0643\u0646 \u0645\u062a\u0648\u0641\u0631\u0629 \u062d\u0627\u0644\u064a\u064b\u0627 \u0628\u0627\u0644\u0625\u0646\u062c\u0644\u064a\u0632\u064a\u0629 \u0641\u0642\u0637." },
-      zh: { legacyTitle: "\u6b64\u5916", legacyLead: "\u8fd9\u4e9b\u666f\u70b9\u76ee\u524d\u4ec5\u63d0\u4f9b\u82f1\u6587\u89e3\u8bf4\u3002" },
-      ja: { legacyTitle: "\u3053\u306e\u307b\u304b\u306b\u3082", legacyLead: "\u3053\u308c\u3089\u306e\u30b9\u30dd\u30c3\u30c8\u306f\u73fe\u5728\u3001\u82f1\u8a9e\u306e\u89e3\u8aac\u306e\u307f\u3067\u3059\u3002" },
-      de: { legacyTitle: "Au\u00dferdem", legacyLead: "Diese Orte gibt es vorerst nur auf Englisch." },
-      fr: { legacyTitle: "Et aussi", legacyLead: "Ces lieux sont pour l’instant comment\u00e9s uniquement en anglais." },
-      it: { legacyTitle: "E inoltre", legacyLead: "Per ora questi luoghi sono narrati solo in inglese." },
-      es: { legacyTitle: "Y adem\u00e1s", legacyLead: "Por ahora, estos lugares solo est\u00e1n narrados en ingl\u00e9s." }
-    };
-
     let site = 'uz';
     try {
       site = localStorage.getItem('platon_locale') || 'uz';
@@ -46,7 +30,6 @@
 
     return {
       BOOT: Object.freeze(BOOT),
-      FIX: Object.freeze(FIX),
       site: site,                     // локаль сайта: uz (кириллица), la, ru, en
       lang: this.wantedLang(site),    // язык гида — один из десяти
       fallbackPlace: '',
@@ -91,9 +74,8 @@
 
     t() {
       const ui = this.bundle && this.bundle.ui;
-      const base = ui ? (ui[this.uiKey] || ui.en || {}) : (this.BOOT[this.uiKey] || this.BOOT.en);
-      const fix = this.FIX[this.uiKey] || this.FIX.en;
-      return ui ? Object.assign({}, base, fix) : base;
+      if (ui) return ui[this.uiKey] || ui.en || {};
+      return this.BOOT[this.uiKey] || this.BOOT.en;
     },
 
     langOptions() {
