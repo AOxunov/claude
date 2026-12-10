@@ -3,6 +3,9 @@ r"""Сборка аудиогида v2 для загрузки на easy-trip.co
 
 Повторяемо: пришли новые материалы — положить их в папку исходников и
 запустить ещё раз; готовое (распознавание, MP3, WebP) не пересчитывается.
+В папке могут лежать только новые материалы: точки, чьих исходников там нет,
+собираются из прошлой сборки (.build: разбор PDF, расшифровка, MP3, WebP) —
+поэтому .build не удалять, пока нет второй копии исходников.
 
   1. находит WAV и PDF точек из manifest.json (guide_sources.classify);
   2. текст: texts/<точка>.<язык>.txt, иначе PDF (scripts.py); правки — patches.json;
@@ -92,10 +95,13 @@ def load_script(place, lang, pdf, cache_dir):
         paras = [l.strip() for l in open(txt, encoding='utf-8') if l.strip() and not l.startswith('#')]
         return dict(paragraphs=paras, sections=[0] * len(paras), source='texts/' + os.path.basename(txt),
                     restored=True)
-    if not pdf:
-        return None
     os.makedirs(cache_dir, exist_ok=True)
     cache = os.path.join(cache_dir, '%s.%s.json' % (place, lang))
+    if not pdf:
+        # PDF в папке нет (её очистили после прошлой сборки) — берём прошлый разбор
+        if os.path.exists(cache):
+            return dict(json.load(open(cache, encoding='utf-8')), cached=True)
+        return None
     stamp = [os.path.getsize(pdf), int(os.path.getmtime(pdf)), file_hash(os.path.join(HERE, 'scripts.py'))]
     if os.path.exists(cache):
         d = json.load(open(cache, encoding='utf-8'))
@@ -106,6 +112,20 @@ def load_script(place, lang, pdf, cache_dir):
     d.update(stamp=stamp, source=os.path.basename(pdf), restored=False)
     dump(d, cache, pretty=True)
     return d
+
+
+# Арабские PDF (Skia) отдают «لًا» на конце слова (лам, фатхатан, алиф) задом
+# наперёд — «اًل»: «قليلًا» -> «قلياًل». Чиним после разбора, а не в scripts.py:
+# так правка доходит и до разборов из кэша (у старых точек PDF уже нет).
+_ALEF, _FATHATAN, _LAM = chr(0x627), chr(0x64B), chr(0x644)
+AR_TANWEEN_LAM = re.compile(_ALEF + _FATHATAN + _LAM + r'(?=[\s.,!?:;"\')\]' + chr(0x60C) + chr(0x61B)
+                            + chr(0x61F) + '»”]|$)')
+
+
+def fix_arabic(paras):
+    """-> (абзацы, сколько слов исправлено)."""
+    n = sum(len(AR_TANWEEN_LAM.findall(p)) for p in paras)
+    return [AR_TANWEEN_LAM.sub(_LAM + _FATHATAN + _ALEF, p) for p in paras], n
 
 
 def apply_patches(paras, sections, ops, lang):
@@ -273,10 +293,14 @@ def place_slides(images, anchors, aligned, sections, n_sec_en, n_en, lang, names
 # --------------------------------------------------------------- медиафайлы --
 
 def save_webp(src, dst, box, q):
+    """Исходника нет (папку очистили после прошлой сборки) — оставляем готовый WebP."""
     from PIL import Image, ImageOps
-    if os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
+    have_src = os.path.exists(src)
+    if os.path.exists(dst) and (not have_src or os.path.getmtime(dst) >= os.path.getmtime(src)):
         with Image.open(dst) as im:
             return im.size
+    if not have_src:
+        sys.exit('нет фото %s и нет готового %s' % (src, os.path.basename(dst)))
     with Image.open(src) as im:
         im = ImageOps.exif_transpose(im).convert('RGB')
         w, h = im.size
@@ -394,22 +418,43 @@ def main():
             if lang in mp.get('hide_langs', []):
                 row['status'] = 'скрыт'
                 continue
-            if 'wav' not in src:
-                row['status'] = 'нет записи'
-                continue
+            # имя через дефис, без второй точки: загрузчики иногда отвергают
+            # «двойное расширение» вида ark.en.mp3
+            name = '%s-%s' % (pid, lang)
+            mp3 = name + '.mp3'
+            dst = os.path.join(dirs['audio'], mp3)
+            tr_path = os.path.join(tr_dir, key + '.json')
+            trim = man.get('trim', {}).get(key, 0.0)
+            # WAV в папке нет: запись собрана раньше — берём её расшифровку и MP3 оттуда
+            cached = 'wav' not in src
+            if cached:
+                old = audio_cache.get(mp3)
+                if not (old and os.path.exists(dst) and os.path.exists(tr_path)):
+                    row['status'] = 'нет записи'
+                    continue
+                if old['stamp'][2] != trim:
+                    row['status'] = 'нет записи'
+                    row['notes'].append('trim изменён, а WAV в папке нет — MP3 не пересобрать')
+                    continue
             sc = load_script(pid, lang, src.get('pdf'), cache_dir)
             if sc is None:
                 row['status'] = 'нет текста'
                 continue
-            paras, secs, done, failed = apply_patches(sc['paragraphs'], sc['sections'], patches.get(key, []), lang)
+            row['cached'] = cached or bool(sc.get('cached'))
+            src_paras = sc['paragraphs']
+            if lang == 'ar':
+                src_paras, n_fixed = fix_arabic(src_paras)
+                if n_fixed:
+                    row['notes'].append('исправлено арабских окончаний «اًل» -> «لًا» (ошибка извлечения из PDF): %d'
+                                        % n_fixed)
+            paras, secs, done, failed = apply_patches(src_paras, sc['sections'], patches.get(key, []), lang)
             row['notes'] += ['правка: ' + d for d in done]
             row['notes'] += ['правка не применилась: ' + d for d in failed]
             for d in sc.get('damaged', []):
                 row['notes'].append('в PDF строка без текстового слоя (выброшена): %s' % d[:60])
             if sc.get('restored'):
                 row['notes'].append('текст восстановлен по записи (%s) — нужна вычитка' % sc['source'])
-            tr = json.load(open(os.path.join(tr_dir, key + '.json'), encoding='utf-8'))
-            trim = man.get('trim', {}).get(key, 0.0)
+            tr = json.load(open(tr_path, encoding='utf-8'))
             tr = trim_transcript(tr, trim)
             if trim:
                 row['notes'].append('срезано начало записи: %.1f с' % trim)
@@ -427,14 +472,11 @@ def main():
                     row['notes'].append('в записи есть, в тексте нет (%.0f–%.0f с): %s' % (
                         ins['s'], ins['e'], ins['text'][:100]))
 
-            # имя через дефис, без второй точки: загрузчики иногда отвергают
-            # «двойное расширение» вида ark.en.mp3
-            name = '%s-%s' % (pid, lang)
-            mp3 = name + '.mp3'
-            dst = os.path.join(dirs['audio'], mp3)
-            stamp = [os.path.getsize(src['wav']), int(os.path.getmtime(src['wav'])), trim, BITRATE]
             seconds = tr['seconds']
-            if not args.no_audio:
+            if cached:
+                seconds = audio_cache[mp3]['seconds']
+            elif not args.no_audio:
+                stamp = [os.path.getsize(src['wav']), int(os.path.getmtime(src['wav'])), trim, BITRATE]
                 if audio_cache.get(mp3, {}).get('stamp') != stamp or not os.path.exists(dst):
                     log('  mp3', mp3)
                     seconds = encode_mp3(src['wav'], dst, trim)
@@ -497,8 +539,16 @@ def write_report(rows, skipped, dups, man, out_root, expected):
     L = ['---', 'tags: [работа, easy-trip, аудиогид]', '---', '', '# Сборка аудиогида v2 — отчёт', '',
          'Файл пишет `tools/build.py` при каждой сборке — руками не править. См. [[00-Обзор]].', '',
          'Собрано: %s. Папка для загрузки: `%s` -> в файл-менеджере `%s`.' % (
-             datetime.datetime.now().strftime('%Y-%m-%d %H:%M'), out_root, man['folder']), '',
-         '| запись | статус | совпадение текста с речью | абзацев показано | фото |', '|---|---|---|---|---|']
+             datetime.datetime.now().strftime('%Y-%m-%d %H:%M'), out_root, man['folder']), '']
+    cached = {}
+    for r in rows:
+        if r.get('cached'):
+            p = r['key'].rsplit('.', 1)[0]
+            cached[p] = cached.get(p, 0) + 1
+    if cached:
+        L += ['Из прошлой сборки, без исходников в папке (разбор PDF, расшифровка, MP3, фото — из `.build`): '
+              + ', '.join('%s (%d)' % kv for kv in cached.items()) + '.', '']
+    L += ['| запись | статус | совпадение текста с речью | абзацев показано | фото |', '|---|---|---|---|---|']
     for r in rows:
         L.append('| %s | %s | %s | %s | %s |' % (r['key'], r['status'],
                                                   ('%.0f%%' % (100 * r['match'])) if 'match' in r else '',

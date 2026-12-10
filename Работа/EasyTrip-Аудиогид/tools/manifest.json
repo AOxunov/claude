@@ -19,6 +19,8 @@
   "kalyan-minaret",
   "ulugbek-abdulaziz",
   "lyabi-hauz",
+  "magoki-attari",
+  "trading-domes",
   "chor-minor"
  ],
  "trim": {
@@ -519,6 +521,152 @@
      "at": "take one last look at the four turquoise domes"
     }
    ]
+  },
+  "magoki-attari": {
+   "title": {
+    "uz": "Mag‘oki Attoriy masjidi",
+    "ru": "Мечеть Магоки-Аттори",
+    "en": "Magoki-Attari Mosque",
+    "ar": "مسجد مغاكي عطّاري",
+    "zh": "马戈基·阿塔里清真寺",
+    "ja": "マゴキ・アッタリ・モスク",
+    "de": "Magoki-Attari-Moschee",
+    "fr": "Mosquée Magoki-Attari",
+    "it": "Moschea di Magoki-Attari",
+    "es": "Mezquita de Magoki-Attari"
+   },
+   "hero": "mosque exterior.jpeg",
+   "replaces": "magoki-attori-mosque",
+   "hide_langs": [],
+   "images": [
+    {
+     "file": "mosque exterior.jpeg",
+     "at": "Stand at the edge and look down."
+    },
+    {
+     "file": "Archeological remains.jpeg",
+     "at": "Archaeologists have found the remains of a Zoroastrian temple"
+    },
+    {
+     "file": "the southern facade.jpeg",
+     "at": "Now look closely at the southern"
+    },
+    {
+     "file": "Intricate brickwork.jpeg",
+     "at": "Look at the brickwork."
+    },
+    {
+     "file": "Carved terracota.jpeg",
+     "at": "See the carved terracotta"
+    },
+    {
+     "file": "Blue glazed decoration.jpeg",
+     "at": "This is the work of master builders"
+    },
+    {
+     "file": "Looking down the pit.jpeg",
+     "at": "So why is the mosque in a pit?"
+    },
+    {
+     "file": "Archeological excavation.jpeg",
+     "at": "Then, in the 1930s, archaeologists began to dig."
+    },
+    {
+     "file": "Anchient artifact.jpeg",
+     "at": "And beneath the mosque, they found the traces"
+    },
+    {
+     "file": "Carpet museum.jpeg",
+     "at": "It houses a museum of carpets"
+    },
+    {
+     "file": "Layers beneath.jpeg",
+     "at": "Inside, part of the excavation has been left open"
+    },
+    {
+     "file": "Final view.jpeg",
+     "at": "Before you leave, step back once more"
+    }
+   ]
+  },
+  "trading-domes": {
+   "title": {
+    "uz": "Savdo gumbazlari",
+    "ru": "Торговые купола",
+    "en": "The Trading Domes",
+    "ar": "القباب التجارية",
+    "zh": "贸易穹顶",
+    "ja": "交易ドーム",
+    "de": "Handelskuppeln",
+    "fr": "Coupoles marchandes",
+    "it": "Cupole commerciali",
+    "es": "Cúpulas comerciales"
+   },
+   "hero": "Toqi Zargaron.jpeg",
+   "replaces": "trade-domes",
+   "hide_langs": [],
+   "images": [
+    {
+     "file": "intro.jpeg",
+     "at": "Listen for a moment."
+    },
+    {
+     "file": "intro 2.jpeg",
+     "at": "Above you rise low, rounded domes of brick"
+    },
+    {
+     "file": "Toqi Sarrafon.jpeg",
+     "at": "Begin at Toqi Sarrafon"
+    },
+    {
+     "file": "Money and Exchange.jpeg",
+     "at": "Traders arriving from distant lands"
+    },
+    {
+     "file": "Toqi Telpak.jpeg",
+     "at": "Walk north, to the next dome"
+    },
+    {
+     "file": "Toqi Telpak interior.jpeg",
+     "at": "Notice its unusual shape."
+    },
+    {
+     "file": "Traditional headwear.jpeg",
+     "at": "Here you could buy every kind of headwear."
+    },
+    {
+     "file": "Tim of Abdullah Khan.jpeg",
+     "at": "step inside the Tim of Abdullah Khan"
+    },
+    {
+     "file": "Toqi Interior.jpeg",
+     "at": "A toki is a crossroads"
+    },
+    {
+     "file": "Silk and fabrics.jpeg",
+     "at": "Bukhara was famous for its silk"
+    },
+    {
+     "file": "Light through domes.jpeg",
+     "at": "Now notice the light."
+    },
+    {
+     "file": "Toqi Zargaron.jpeg",
+     "at": "Toqi Zargaron, the dome of the jewellers"
+    },
+    {
+     "file": "Central dome.jpeg",
+     "at": "Look up at its central dome"
+    },
+    {
+     "file": "Jewelry and craftsmanship.jpeg",
+     "at": "They melted metal, set precious stones"
+    },
+    {
+     "file": "Outro, closing photo.jpeg",
+     "at": "look back along the line of domes"
+    }
+   ]
   }
  },
  "legacy": {
@@ -539,13 +687,6 @@
     "hero": "001.jpg",
     "seconds": 129.4,
     "photos": 26
-   },
-   {
-    "id": "magoki-attori-mosque",
-    "title": "Magoki Attori mosque",
-    "hero": "001.jpg",
-    "seconds": 138.4,
-    "photos": 28
    },
    {
     "id": "chasm-ayub",
@@ -588,22 +729,17 @@
     "hero": "001.jpg",
     "seconds": 190.2,
     "photos": 27
-   },
-   {
-    "id": "trade-domes",
-    "title": "Trade domes",
-    "hero": "001.jpg",
-    "seconds": 114.2,
-    "photos": 23
    }
   ],
   "replaced": [
    "abdul-aziz-khan-madrassah",
    "chor-minor-mardassa",
    "lyabi-hauz-ensemble",
+   "magoki-attori-mosque",
    "poi-kalyan-ensemble",
    "the-ark-citadel",
    "the-ismail-samani-mausoleum",
+   "trade-domes",
    "ulughbek-madrassah"
   ]
  },

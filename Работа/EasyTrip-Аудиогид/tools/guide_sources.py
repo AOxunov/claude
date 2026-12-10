@@ -16,6 +16,9 @@ PLACES = [
     ('lyabi-hauz',        ['labi', 'hauz']),
     ('chor-minor',        ['chor', 'minor']),
     ('ulugbek-abdulaziz', ['ulugbek']),
+    # записи пишутся то «Magoki Attari», то «Magoki Attori» — хватает первого слова
+    ('magoki-attari',     ['magoki']),
+    ('trading-domes',     ['trading', 'domes']),
 ]
 
 # код языка -> слова, которыми язык встречается в именах файлов
