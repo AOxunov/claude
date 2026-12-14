@@ -32,6 +32,11 @@ date: 2026-11-24
   `address_too_far`, `estimating.route_too_long`, `inappropriate_status`…) и `error_message`.
   Свои коды того же вида: `paid_cancel_not_confirmed`, `cancel_unavailable`, `create_timeout`,
   `http_error` (нет связи), `unauthorized` (токен точки не принят), `platform_result`.
+- **`no_response` на сервере — чаще всего отказ Uzum.** Платформа на ответ 4xx отдаёт пустоту
+  (проверено 14.12.2026), поэтому код и текст Uzum до нас не доходят. Показывать не «Uzum не
+  ответил», а «Uzum не принял запрос — проверьте адрес, телефон и позиции» (для `calculate` —
+  «Uzum не рассчитал доставку на этот адрес»). Когда платформа начнёт отдавать тело, придут
+  настоящие коды.
 
 ## Доставка — поля ответа
 
@@ -115,7 +120,8 @@ date: 2026-11-24
 то, что вписывать в `uzum_operators`.
 
 **`GET v1/uzum/diag?place_id=`** — проверка платформы (администратор): `info404_code`,
-`info404_how` (`exception` или `body` — как `http.post` ведёт себя на 404), `calc_string_ok`,
+`info404_how` (`exception` или `body` — как `http.post` ведёт себя на 404; `no_response` с
+`raw_info404 = null` — платформа отдала пустоту, так на сервере 14.12), `calc_string_ok`,
 `calc_string_price`, `calc_object_ok`, `js_body_mode`, `recommended_js_body_mode`, `raw_info404`.
 
 **`POST v1/uzum/callback`** — для Uzum, не вызывать из приложения. Отвечает `ok = true` всегда:
