@@ -11,6 +11,7 @@ r"""Сборка аудиогида v2 для загрузки на easy-trip.co
   2. текст: texts/<точка>.<язык>.txt, иначе PDF (scripts.py); правки — patches.json;
   3. распознавание .build/transcripts/<точка>.<язык>.json — недостающее
      запускает transcribe.py (с видеокартой — около полуминуты на запись);
+     куски, которые Whisper пропустил (manifest: retranscribe), распознаёт заново;
   4. выравнивает текст по распознаванию (align.py), абзацы, которых нет в записи,
      не показывает;
   5. фото: фраза английского сценария -> место в тексте -> то же место в языке
@@ -382,6 +383,16 @@ def main():
         log('распознаю записи без расшифровки: %d' % len(need))
         import transcribe
         transcribe.main(args.src, tr_dir, args.device)
+    # куски записи, которые Whisper пропустил, — распознать заново (manifest: retranscribe)
+    jobs = []
+    for key, wins in man.get('retranscribe', {}).items():
+        wav = found.get(tuple(key.split('.')), {}).get('wav')
+        tr_path = os.path.join(tr_dir, key + '.json')
+        if wav and os.path.exists(tr_path):
+            jobs.append((wav, tr_path, wins))
+    if jobs:
+        import transcribe
+        transcribe.repair(jobs, args.device)
 
     report = []
     places_out = []
@@ -455,6 +466,12 @@ def main():
             if sc.get('restored'):
                 row['notes'].append('текст восстановлен по записи (%s) — нужна вычитка' % sc['source'])
             tr = json.load(open(tr_path, encoding='utf-8'))
+            for a, b in man.get('retranscribe', {}).get(key, []):
+                if [float(a), float(b)] in tr.get('repairs', []):
+                    row['notes'].append('распознано заново %.0f–%.0f с: Whisper пропустил этот кусок '
+                                        '(manifest: retranscribe)' % (a, b))
+                else:
+                    row['notes'].append('НЕ распознано заново %.0f–%.0f с: нет WAV в папке исходников' % (a, b))
             tr = trim_transcript(tr, trim)
             if trim:
                 row['notes'].append('срезано начало записи: %.1f с' % trim)

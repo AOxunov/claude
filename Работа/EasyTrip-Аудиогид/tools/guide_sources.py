@@ -19,6 +19,10 @@ PLACES = [
     # записи пишутся то «Magoki Attari», то «Magoki Attori» — хватает первого слова
     ('magoki-attari',     ['magoki']),
     ('trading-domes',     ['trading', 'domes']),
+    # «Naqshband Comple German.wav» — опечатка в имени, поэтому только «naqshband»
+    ('bahauddin-naqshband', ['naqshband']),
+    ('bolo-hauz',         ['bolo', 'hauz']),
+    ('sitorai-mohi-hosa', ['sitorai']),
 ]
 
 # код языка -> слова, которыми язык встречается в именах файлов

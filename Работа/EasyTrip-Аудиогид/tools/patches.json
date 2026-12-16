@@ -138,5 +138,12 @@
    "join": "وبائعي الأعشاب والعطور الذين كانوا",
    "reason": "PDF: фраза разорвана переносом строки — абзац 7 (как в английском) из двух кусков"
   }
+ ],
+ "bahauddin-naqshband.uz": [
+  {
+   "find": "Bu xonaqoh — so‘fiylar maskani",
+   "replace": "So‘fiylar maskani",
+   "reason": "в записи диктор не говорит «Bu xonaqoh —»: после «…binoga qarang» сразу «so‘fiylar maskani»; с этими словами абзац не находился в записи и не показывался"
+  }
  ]
 }

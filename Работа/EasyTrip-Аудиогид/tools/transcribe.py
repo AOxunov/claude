@@ -65,19 +65,10 @@ def main(src, out, device='cuda'):
     if not todo:
         return
 
-    if device == 'cuda':
-        enable_cuda_dlls()
-    from faster_whisper import WhisperModel
-    model = WhisperModel('large-v3', device=device,
-                         compute_type='float16' if device == 'cuda' else 'int8')
-
+    model = load_model(device)
     for k, (f, place, lang, dst) in enumerate(todo, 1):
         t0 = time.time()
-        segs, info = model.transcribe(
-            os.path.join(src, f), language=lang, beam_size=5,
-            word_timestamps=True, vad_filter=False,
-            # без связки с прошлым текстом Whisper реже зацикливается
-            condition_on_previous_text=False)
+        segs, info = model.transcribe(os.path.join(src, f), language=lang, **OPTS)
         res = []
         for s in segs:
             res.append(dict(
@@ -86,13 +77,78 @@ def main(src, out, device='cuda'):
                             p=round(w.probability, 3)) for w in (s.words or [])]))
         doc = dict(file=f, place=place, lang=lang, seconds=round(info.duration, 2),
                    model='large-v3', segments=res)
-        tmp = dst + '.tmp'
-        with io.open(tmp, 'w', encoding='utf-8') as fh:
-            json.dump(doc, fh, ensure_ascii=False)
-        os.replace(tmp, dst)
+        save_doc(doc, dst)
         nw = sum(len(s['words']) for s in res)
         print('[%2d/%d] %-18s %s  %5.0f с аудио, %4d слов, %4.0f с работы' % (
             k, len(todo), place, lang, info.duration, nw, time.time() - t0))
+
+
+# без связки с прошлым текстом Whisper реже зацикливается
+OPTS = dict(beam_size=5, word_timestamps=True, vad_filter=False, condition_on_previous_text=False)
+REPAIR_TAIL = 2.0   # секунд записи после куска retranscribe, которые распознаём, но не подставляем
+
+
+def load_model(device):
+    if device == 'cuda':
+        enable_cuda_dlls()
+    from faster_whisper import WhisperModel
+    return WhisperModel('large-v3', device=device,
+                        compute_type='float16' if device == 'cuda' else 'int8')
+
+
+def save_doc(doc, dst):
+    tmp = dst + '.tmp'
+    with io.open(tmp, 'w', encoding='utf-8') as fh:
+        json.dump(doc, fh, ensure_ascii=False)
+    os.replace(tmp, dst)
+
+
+def _seg(words):
+    return dict(start=words[0]['s'], end=words[-1]['e'],
+                text=''.join(w['w'] for w in words).strip(), words=words)
+
+
+def repair(jobs, device='cuda'):
+    """Распознать заново отрезки, которые Whisper пропустил, и подставить их слова.
+
+    Бывает: полминуты речи без единого слова, потом пара слов со сжатым
+    временем — и абзацы этого места выходят «нет в записи». Отдельно такой
+    отрезок распознаётся нормально. jobs: [(wav, json расшифровки, [[от, до], ...])]
+    (отрезки — manifest.json, retranscribe). Распознаём с запасом REPAIR_TAIL
+    после «до» (последнюю фразу куска Whisper обрывает и пишет хуже), а
+    подставляем только слова, которые начинаются внутри [от, до). Сделанные
+    отрезки записываются в "repairs" расшифровки и второй раз не распознаются.
+    """
+    model = None
+    for wav, dst, windows in jobs:
+        with io.open(dst, encoding='utf-8') as fh:
+            doc = json.load(fh)
+        done = doc.setdefault('repairs', [])
+        for a, b in [[float(x) for x in w] for w in windows]:
+            if [a, b] in done:
+                continue
+            if model is None:
+                model = load_model(device)
+            segs, _ = model.transcribe(wav, language=doc['lang'], **OPTS,
+                                       clip_timestamps=[a, min(b + REPAIR_TAIL, doc['seconds'])])
+            new = []
+            for s in segs:
+                ws = [dict(w=w.word, s=round(w.start, 2), e=round(w.end, 2), p=round(w.probability, 3))
+                      for w in (s.words or []) if a <= w.start < b]
+                if ws:
+                    new.append(_seg(ws))
+            old = []
+            for s in doc['segments']:
+                ws = [w for w in s['words'] if not a <= w['s'] < b]
+                if len(ws) == len(s['words']):
+                    old.append(s)
+                elif ws:
+                    old.append(_seg(ws))
+            doc['segments'] = sorted(old + new, key=lambda s: s['start'])
+            done.append([a, b])
+            save_doc(doc, dst)
+            print('распознано заново: %s.%s %.1f–%.1f с, слов: %d' % (
+                doc['place'], doc['lang'], a, b, sum(len(s['words']) for s in new)))
 
 
 if __name__ == '__main__':

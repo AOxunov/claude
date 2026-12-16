@@ -22,6 +22,16 @@ AR_MARKS = re.compile('[ؐ-ًؚ-ٰٟۖ-ۭـ]')
 AR_MAP = str.maketrans({'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ٱ': 'ا', 'ى': 'ي', 'ة': 'ه',
                         'ؤ': 'و', 'ئ': 'ي'})
 APOS = re.compile("[‘’ʻʼ'`´]")
+# Узбекское распознавание иногда пишет кусок записи кириллицей (обычно начало:
+# «Бухоро, Ўзбекистон…»), а сценарий — латиницей: такие слова переводим в
+# латиницу, иначе им не с чем совпасть. Буквы соседних языков, которые
+# распознавание тоже пишет (ы, і, ұ, ң), — туда же.
+UZ_CYR = str.maketrans({
+    'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'ғ': 'g', 'д': 'd', 'е': 'e', 'ё': 'yo', 'ж': 'j',
+    'з': 'z', 'и': 'i', 'й': 'y', 'к': 'k', 'қ': 'q', 'л': 'l', 'м': 'm', 'н': 'n', 'ң': 'ng',
+    'о': 'o', 'ў': 'o', 'ө': 'o', 'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'у': 'u', 'ү': 'u',
+    'ұ': 'u', 'ф': 'f', 'х': 'x', 'ҳ': 'h', 'һ': 'h', 'ц': 'ts', 'ч': 'ch', 'ш': 'sh', 'щ': 'sh',
+    'ъ': '', 'ь': '', 'ы': 'i', 'і': 'i', 'э': 'e', 'ә': 'a', 'ю': 'yu', 'я': 'ya'})
 
 
 def norm(tok, lang):
@@ -29,6 +39,8 @@ def norm(tok, lang):
     if lang == 'ar':
         t = AR_MARKS.sub('', t).translate(AR_MAP)
     elif lang not in CJK_LANGS:
+        if lang == 'uz':
+            t = t.translate(UZ_CYR)
         t = APOS.sub('', t).replace('ё', 'е')
         t = ''.join(ch for ch in unicodedata.normalize('NFD', t) if unicodedata.category(ch) != 'Mn')
     return ''.join(ch for ch in t if unicodedata.category(ch)[0] in 'LN')

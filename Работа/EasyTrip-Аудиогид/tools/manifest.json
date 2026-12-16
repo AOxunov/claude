@@ -1,5 +1,5 @@
 {
- "_about": "Аудиогид Бухары v2: точки маршрута, названия, фото и их привязка к фразам английского сценария (at — фраза из EN; в других языках слайд встаёт на абзац с той же долей текста). hide_langs — языки, которые не показываем. trim — сколько секунд срезать в начале записи. legacy — старые точки 2010 года (только английский), лежат в старых папках audio-gid/*.",
+ "_about": "Аудиогид Бухары v2: точки маршрута, названия, фото и их привязка к фразам английского сценария (at — фраза из EN; в других языках слайд встаёт на абзац с той же долей текста). hide_langs — языки, которые не показываем. trim — сколько секунд срезать в начале записи. retranscribe — куски записи [от, до] в секундах, которые Whisper пропустил (в расшифровке полминуты без слов): сборка распознаёт их заново. legacy — старые точки 2010 года (только английский), лежат в старых папках audio-gid/*.",
  "folder": "audio-gid-v2",
  "langs": [
   "uz",
@@ -15,16 +15,27 @@
  ],
  "route": [
   "samanid-mausoleum",
+  "bolo-hauz",
   "ark",
   "kalyan-minaret",
   "ulugbek-abdulaziz",
   "lyabi-hauz",
   "magoki-attari",
   "trading-domes",
-  "chor-minor"
+  "chor-minor",
+  "sitorai-mohi-hosa",
+  "bahauddin-naqshband"
  ],
  "trim": {
   "chor-minor.ja": 12.0
+ },
+ "retranscribe": {
+  "sitorai-mohi-hosa.uz": [
+   [
+    133.0,
+    170.0
+   ]
+  ]
  },
  "places": {
   "samanid-mausoleum": {
@@ -667,6 +678,219 @@
      "at": "look back along the line of domes"
     }
    ]
+  },
+  "bolo-hauz": {
+   "title": {
+    "uz": "Bolo Hovuz masjidi",
+    "ru": "Мечеть Боло-Хауз",
+    "en": "Bolo Hauz Mosque",
+    "ar": "مسجد بولو حوض",
+    "zh": "博洛·豪兹清真寺",
+    "ja": "ボロ・ハウズ・モスク",
+    "de": "Bolo-Hauz-Moschee",
+    "fr": "Mosquée Bolo Hauz",
+    "it": "Moschea di Bolo Hauz",
+    "es": "Mezquita de Bolo Hauz"
+   },
+   "hero": "Mosque and it's reflection.jpeg",
+   "replaces": "bolo-hauz-mosque",
+   "hide_langs": [],
+   "images": [
+    {
+     "file": "Mosque and it's reflection.jpeg",
+     "at": "Stand beside the water and look across the pool."
+    },
+    {
+     "file": "The octagonal pool.jpeg",
+     "at": "Its name means"
+    },
+    {
+     "file": "The mosque and the arc.jpeg",
+     "at": "This mosque is the only building from the old Registan"
+    },
+    {
+     "file": "The aivan and 20 columns.jpeg",
+     "at": "This great open hall is called an aivan."
+    },
+    {
+     "file": "Carved column capitals.jpeg",
+     "at": "Look at the tops of the columns."
+    },
+    {
+     "file": "The wooden ceiling.jpeg",
+     "at": "Now step under the porch, and look up."
+    },
+    {
+     "file": "Colour and craftsmanship.jpeg",
+     "at": "The colours are warm"
+    },
+    {
+     "file": "Winter prayer hall.jpeg",
+     "at": "Behind it lies the older winter prayer hall"
+    },
+    {
+     "file": "The small minaret.jpeg",
+     "at": "There stands a small minaret."
+    },
+    {
+     "file": "The mosque today.jpeg",
+     "at": "Today, the Bolo Hauz Mosque is still a working mosque."
+    },
+    {
+     "file": "Mosque and it's reflection.jpeg",
+     "at": "Step back now to the edge of the pool"
+    }
+   ]
+  },
+  "sitorai-mohi-hosa": {
+   "title": {
+    "uz": "Sitorai Mohi Xosa saroyi",
+    "ru": "Дворец Ситораи Мохи-Хоса",
+    "en": "Sitorai Mohi-Hosa Palace",
+    "ar": "قصر سيتوراي ماهي خاصة",
+    "zh": "西托拉伊·莫希·霍萨宫",
+    "ja": "シトライ・モヒ・ホサ宮殿",
+    "de": "Palast Sitorai Mohi-Hosa",
+    "fr": "Palais Sitoraï Mokhi-Khossa",
+    "it": "Palazzo Sitorai Mohi-Hosa",
+    "es": "Palacio Sitorai Mohi-Hosa"
+   },
+   "hero": "main facade.jpeg",
+   "replaces": "sitorai-mohi-khossa",
+   "hide_langs": [],
+   "images": [
+    {
+     "file": "peacock.jpeg",
+     "at": "Listen."
+    },
+    {
+     "file": "sitorai mohi hosa mosque.jpeg",
+     "at": "Around you are shady trees, quiet pools"
+    },
+    {
+     "file": "emir alim khan.jpeg",
+     "at": "The palace you see today was built between 1912 and 1918"
+    },
+    {
+     "file": "main facade.jpeg",
+     "at": "Look at the outside of the main building."
+    },
+    {
+     "file": "carved door and coloured glass.jpeg",
+     "at": "Then look at the details"
+    },
+    {
+     "file": "white hall panorama.JPG",
+     "at": "Now step inside, into the most famous room"
+    },
+    {
+     "file": "reception room.jpeg",
+     "at": "Walk on through the palace"
+    },
+    {
+     "file": "harem bulding.jpeg",
+     "at": "Now step outside, and walk towards the pool and the harem."
+    },
+    {
+     "file": "wooden garden pavillion.jpeg",
+     "at": "Above it stands a wooden pavilion."
+    },
+    {
+     "file": "suzani embroidery.jpeg",
+     "at": "Today, the harem holds a collection of suzani"
+    },
+    {
+     "file": "emir alim khan.jpeg",
+     "at": "The emirate came to an end, and Alim Khan fled"
+    },
+    {
+     "file": "palace garden today.jpeg",
+     "at": "became a museum, and it remains one today"
+    },
+    {
+     "file": "wooden pavillion and peacock.jpeg",
+     "at": "Watch the peacocks wander"
+    }
+   ]
+  },
+  "bahauddin-naqshband": {
+   "title": {
+    "uz": "Bahouddin Naqshband majmuasi",
+    "ru": "Комплекс Бахауддина Накшбанда",
+    "en": "Bahauddin Naqshband Complex",
+    "ar": "مجمّع بهاء الدين نقشبند",
+    "zh": "巴哈丁·纳克什班迪建筑群",
+    "ja": "バハウッディン・ナクシュバンド廟",
+    "de": "Komplex des Bahauddin Naqschband",
+    "fr": "Complexe de Bahaouddine Naqshband",
+    "it": "Complesso di Bahauddin Naqshband",
+    "es": "Complejo de Bahauddín Naqshband"
+   },
+   "hero": "The khanqah.jpeg",
+   "replaces": "bahouddin-naqshband",
+   "hide_langs": [],
+   "images": [
+    {
+     "file": "Main enterance.jpeg",
+     "at": "Pause for a moment at the entrance."
+    },
+    {
+     "file": "Pilgrims visiting the site.jpeg",
+     "at": "Around you, people are arriving quietly."
+    },
+    {
+     "file": "Bahauddin Naqshband.jpeg",
+     "at": "Bahauddin Naqshband was born here in 1318"
+    },
+    {
+     "file": "Museum of Sufism.jpeg",
+     "at": "Sufism is the mystical path within Islam"
+    },
+    {
+     "file": "Bahauddin Naqshband.jpeg",
+     "at": "In Persian, it is"
+    },
+    {
+     "file": "Raised tomb and platform.jpeg",
+     "at": "Around 150 years later"
+    },
+    {
+     "file": "Main courtyard.jpeg",
+     "at": "You will see that it is not a domed mausoleum"
+    },
+    {
+     "file": "The khanqah.jpeg",
+     "at": "Now look at the great domed building nearby."
+    },
+    {
+     "file": "Carved wooden columns.jpeg",
+     "at": "Over the following centuries, the complex grew."
+    },
+    {
+     "file": "The Minaret.jpeg",
+     "at": "A small minaret, added in the nineteenth century."
+    },
+    {
+     "file": "Reflecting pool.jpeg",
+     "at": "A courtyard with a pool"
+    },
+    {
+     "file": "The royal cemetery.jpeg",
+     "at": "Rulers of Bukhara chose to be buried near the saint"
+    },
+    {
+     "file": "The sacred mulberry tree.jpeg",
+     "at": "Before you leave the courtyard"
+    },
+    {
+     "file": "Historic Bukhara.jpeg",
+     "at": "During the Soviet era"
+    },
+    {
+     "file": "Pilgrims visiting the site.jpeg",
+     "at": "After Uzbekistan became independent"
+    }
+   ]
   }
  },
  "legacy": {
@@ -682,13 +906,6 @@
     "photos": 65
    },
    {
-    "id": "sitorai-mohi-khossa",
-    "title": "Sitorai Mohi Khossa",
-    "hero": "001.jpg",
-    "seconds": 129.4,
-    "photos": 26
-   },
-   {
     "id": "chasm-ayub",
     "title": "Chasm Ayub",
     "hero": "001.jpg",
@@ -701,20 +918,6 @@
     "hero": "001.jpg",
     "seconds": 109.8,
     "photos": 22
-   },
-   {
-    "id": "bahouddin-naqshband",
-    "title": "Bahouddin Naqshband",
-    "hero": "001.jpg",
-    "seconds": 128.7,
-    "photos": 20
-   },
-   {
-    "id": "bolo-hauz-mosque",
-    "title": "Bolo Hauz Mosque",
-    "hero": "001.jpg",
-    "seconds": 115.5,
-    "photos": 23
    },
    {
     "id": "chor-bakr",
@@ -733,10 +936,13 @@
   ],
   "replaced": [
    "abdul-aziz-khan-madrassah",
+   "bahouddin-naqshband",
+   "bolo-hauz-mosque",
    "chor-minor-mardassa",
    "lyabi-hauz-ensemble",
    "magoki-attori-mosque",
    "poi-kalyan-ensemble",
+   "sitorai-mohi-khossa",
    "the-ark-citadel",
    "the-ismail-samani-mausoleum",
    "trade-domes",
