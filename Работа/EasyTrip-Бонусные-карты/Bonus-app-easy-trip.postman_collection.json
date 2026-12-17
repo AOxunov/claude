@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "easy-trip — бонусные карты, приложение",
-    "description": "Проверка API приложения бонусных карт на сервере easy-trip. В базу ничего не пишет; 09 и 10 входят в RealPay и кешируют токен — как приложение перед оплатой.\n\n1. Вкладка Variables этой коллекции: вписать в et_token свой токен easy-trip. Значение остаётся только на этом компьютере, кнопку Share не нажимать.\n2. Запустить коллекцию целиком (Run). 08 и 10 работают только после 09 и P04.\n3. Токены SDK из ответов 09 и 10 никуда не пересылать.\n\nОжидаемые ответы — 00-Обзор.md, «Проверка на сервере». Генерирует tools/gen_postman.py.",
+    "description": "Проверка API приложения бонусных карт на сервере easy-trip. В базу ничего не пишет; 09 и 10 входят в RealPay и кешируют токен — как приложение перед оплатой.\n\n1. Вкладка Variables этой коллекции: вписать в et_token свой токен easy-trip. Значение остаётся только на этом компьютере, кнопку Share не нажимать.\n2. Запустить коллекцию целиком (Run). 08 и 10 работают только после 09 и P04, 11–14 и пределы заказа в 01 — после 10 и P05.\n3. Токены SDK из ответов 09 и 10 никуда не пересылать.\n\nОжидаемые ответы — 00-Обзор.md, «Проверка на сервере». Генерирует tools/gen_postman.py.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -62,6 +62,8 @@
               "    pm.test(\"типы карт: \" + list.map((x) => x.code + \" $\" + x.price_usd + \" = \" + x.price_uzs + \" сум\").join(\", \"), () => pm.expect(list.map((x) => x.code).join()).to.eql(\"X2,X5,X10\"));",
               "    pm.test(\"накопление $\" + list.map((x) => Number(x.total_usd)).join(\" / \"), () => pm.expect(list.map((x) => Number(x.total_usd)).join()).to.eql(\"40,250,1000\"));",
               "    pm.test(\"курс \" + (list[0] || {}).rate + \" на \" + (list[0] || {}).rate_date, () => pm.expect(list.length > 0 && list.every((x) => Math.abs(x.price_uzs - x.price_usd * x.rate) <= 1)).to.eql(true));",
+              "    const lim = list[0] || {};",
+              "    pm.test(\"пределы заказа: \" + lim.order_max_count + \" карт, до \" + (lim.order_max_uzs === null ? \"∞\" : lim.order_max_uzs) + \" сум\", () => pm.expect(list.length > 0 && list.every((x) => Number.isInteger(x.order_max_count) && x.order_max_count === lim.order_max_count && x.order_max_uzs === lim.order_max_uzs && (x.order_max_uzs === null || x.order_max_uzs > 0))).to.eql(true));",
               "}",
               "if (!ok || !Array.isArray(d)) { if (pm.execution && pm.execution.setNextRequest) { pm.execution.setNextRequest(null); } else { postman.setNextRequest(null); } }"
             ]
@@ -89,7 +91,7 @@
             }
           ]
         },
-        "description": "Типы карт в продаже и цена в сумах по курсу ЦБ на сегодня. price_uzs пусто — нет свежего курса."
+        "description": "Типы карт в продаже и цена в сумах по курсу ЦБ на сегодня. price_uzs пусто — нет свежего курса. order_max_count и order_max_uzs — пределы одного заказа cards/buy, одинаковые у всех типов (нужна 10)."
       }
     },
     {
@@ -573,6 +575,234 @@
           ]
         },
         "description": "Покупка карты: токен RealPay SDK кассы Realsoft (EasyTrip_admin3 из v1/real-pay/token). Нужен P04. Ответ 400 «Realsoft kassasi uchun RealPay tokeni olinmadi» — логин Realsoft не входит: проверьте стадию EasyTrip_admin3 и активацию кассы. Токен из ответа никуда не пересылать."
+      }
+    },
+    {
+      "name": "11 cards/buy — нет такой карты",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null;",
+              "try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+              "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+              "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"причина: \" + d.reason, () => pm.expect(d.reason).to.eql(\"BAD_TYPE\"));",
+              "    pm.test(\"заказа нет\", () => pm.expect(d.payment_id === null && d.items === null).to.eql(true));",
+              "    pm.test(\"ответ миграции 10: есть count и items\", () => pm.expect(\"count\" in d && \"items\" in d).to.eql(true));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"items\": [\n    {\n      \"code\": \"X2\",\n      \"quantity\": 2\n    },\n    {\n      \"code\": \"X7\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base}}/v1/ti/bonus/cards/buy",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "bonus",
+            "cards",
+            "buy"
+          ]
+        },
+        "description": "Заказ нескольких карт, среди них несуществующая X7: BAD_TYPE, в базу ничего не пишется. Нужны 10 и P05."
+      }
+    },
+    {
+      "name": "12 cards/buy — количество −1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null;",
+              "try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+              "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+              "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"причина: \" + d.reason, () => pm.expect(d.reason).to.eql(\"BAD_QUANTITY\"));",
+              "    pm.test(\"заказа нет\", () => pm.expect(d.payment_id === null && d.items === null).to.eql(true));",
+              "    pm.test(\"ответ миграции 10: есть count и items\", () => pm.expect(\"count\" in d && \"items\" in d).to.eql(true));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"items\": [\n    {\n      \"code\": \"X2\",\n      \"quantity\": -1\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base}}/v1/ti/bonus/cards/buy",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "bonus",
+            "cards",
+            "buy"
+          ]
+        },
+        "description": "quantity −1: BAD_QUANTITY, в базу ничего не пишется."
+      }
+    },
+    {
+      "name": "13 cards/buy — больше 10 карт",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null;",
+              "try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+              "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+              "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"причина: \" + d.reason, () => pm.expect(d.reason).to.eql(\"TOO_MANY\"));",
+              "    pm.test(\"заказа нет\", () => pm.expect(d.payment_id === null && d.items === null).to.eql(true));",
+              "    pm.test(\"ответ миграции 10: есть count и items\", () => pm.expect(\"count\" in d && \"items\" in d).to.eql(true));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"X10\",\n  \"quantity\": 11\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base}}/v1/ti/bonus/cards/buy",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "bonus",
+            "cards",
+            "buy"
+          ]
+        },
+        "description": "11 карт X10 при пределе card_order_max_count = 10: TOO_MANY, в базу ничего не пишется (11 × X10 больше и предела суммы card_order_max_amount)."
+      }
+    },
+    {
+      "name": "14 cards/buy — пустая корзина",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null;",
+              "try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data !== undefined && j.data !== null ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "const why = pm.response.code === 401 ? \"токен пустой или просрочен, впишите свежий в et_token\"",
+              "    : (j ? (j.message || j.error) : \"ответ не JSON\");",
+              "pm.test(\"ответ 200\" + (ok ? \"\" : \", пришло \" + pm.response.code + \": \" + why), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"причина: \" + d.reason, () => pm.expect(d.reason).to.eql(\"NO_ITEMS\"));",
+              "    pm.test(\"заказа нет\", () => pm.expect(d.payment_id === null && d.items === null).to.eql(true));",
+              "    pm.test(\"ответ миграции 10: есть count и items\", () => pm.expect(\"count\" in d && \"items\" in d).to.eql(true));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"items\": [\n    {\n      \"code\": \"X10\",\n      \"quantity\": 0\n    },\n    {\n      \"code\": \"X5\",\n      \"quantity\": 0\n    },\n    {\n      \"code\": \"X2\",\n      \"quantity\": 0\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base}}/v1/ti/bonus/cards/buy",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "bonus",
+            "cards",
+            "buy"
+          ]
+        },
+        "description": "Корзина, где у всех карт 0: строки с 0 пропускаются, покупать нечего — NO_ITEMS (до правки 10 от 17.12 было BAD_QUANTITY). В базу ничего не пишется."
       }
     }
   ]

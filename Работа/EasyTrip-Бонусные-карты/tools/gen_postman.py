@@ -1,10 +1,11 @@
 # Генератор двух коллекций Postman для проверки API бонусных карт на сервере easy-trip: админка (P02)
-# и приложение (P03).
+# и приложение (P03, P04, P05).
 #   python -I tools/gen_postman.py Bonus-easy-trip.postman_collection.json Bonus-app-easy-trip.postman_collection.json
 # Токенов в коллекциях нет: et_token пустой, его вписывают в Postman (в v12 — значение, в старых
 # версиях — Current value; и то и другое остаётся только на этом компьютере).
 # Проведения розыгрыша, движений фонда и выплат в коллекциях нет намеренно: их не откатить. Коллекция
-# приложения ничего не пишет: скидка — к несуществующему платежу, покупка — несуществующей карты.
+# приложения ничего не пишет: скидка — к несуществующему платежу, покупка — несуществующей карты,
+# заказ нескольких карт — с ошибкой в составе.
 # Важные значения выведены в названия проверок: в Runner тело ответа по умолчанию не видно.
 import json
 import sys
@@ -189,16 +190,28 @@ SDK_TOKEN = [
     '    () => pm.expect(isJwt).to.eql(true));',
 ]
 
+def CARDS_BUY_FAIL(reason):
+    """Проверки отказа cards/buy: причина, заказа нет, ответ — от функции миграции 10 (все ключи на месте)."""
+    return ['pm.test("причина: " + d.reason, () => pm.expect(d.reason).to.eql("%s"));' % reason,
+            'pm.test("заказа нет", () => pm.expect(d.payment_id === null && d.items === null).to.eql(true));',
+            'pm.test("ответ миграции 10: есть count и items", () => pm.expect("count" in d && "items" in d).to.eql(true));']
+
+
 app = [
     get('01 card-types — типы карт', 'card-types',
-        'Типы карт в продаже и цена в сумах по курсу ЦБ на сегодня. price_uzs пусто — нет свежего курса.',
+        'Типы карт в продаже и цена в сумах по курсу ЦБ на сегодня. price_uzs пусто — нет свежего курса. '
+        'order_max_count и order_max_uzs — пределы одного заказа cards/buy, одинаковые у всех типов (нужна 10).',
         ['const list = Array.isArray(d) ? d : [];',
          'pm.test("типы карт: " + list.map((x) => x.code + " $" + x.price_usd + " = " + x.price_uzs + " сум").join(", "), '
          '() => pm.expect(list.map((x) => x.code).join()).to.eql("X2,X5,X10"));',
          'pm.test("накопление $" + list.map((x) => Number(x.total_usd)).join(" / "), '
          '() => pm.expect(list.map((x) => Number(x.total_usd)).join()).to.eql("40,250,1000"));',
          'pm.test("курс " + (list[0] || {}).rate + " на " + (list[0] || {}).rate_date, '
-         '() => pm.expect(list.length > 0 && list.every((x) => Math.abs(x.price_uzs - x.price_usd * x.rate) <= 1)).to.eql(true));'],
+         '() => pm.expect(list.length > 0 && list.every((x) => Math.abs(x.price_uzs - x.price_usd * x.rate) <= 1)).to.eql(true));',
+         'const lim = list[0] || {};',
+         'pm.test("пределы заказа: " + lim.order_max_count + " карт, до " + (lim.order_max_uzs === null ? "∞" : lim.order_max_uzs) + " сум", '
+         '() => pm.expect(list.length > 0 && list.every((x) => Number.isInteger(x.order_max_count) && x.order_max_count === lim.order_max_count '
+         '&& x.order_max_uzs === lim.order_max_uzs && (x.order_max_uzs === null || x.order_max_uzs > 0))).to.eql(true));'],
         [{'key': 'locale', 'value': 'ru'}], stop_if='!Array.isArray(d)'),
     get('02 my-cards — мои карты', 'my-cards',
         'Карты пользователя из токена и остатки. До первой покупки — нули и пустой список.',
@@ -246,6 +259,24 @@ app = [
               'Ответ 400 «Realsoft kassasi uchun RealPay tokeni olinmadi» — логин Realsoft не входит: проверьте '
               'стадию EasyTrip_admin3 и активацию кассы. Токен из ответа никуда не пересылать.',
               SDK_TOKEN),
+    post('11 cards/buy — нет такой карты', 'cards/buy',
+         'Заказ нескольких карт, среди них несуществующая X7: BAD_TYPE, в базу ничего не пишется. Нужны 10 и P05.',
+         {'items': [{'code': 'X2', 'quantity': 2}, {'code': 'X7'}]},
+         CARDS_BUY_FAIL('BAD_TYPE')),
+    post('12 cards/buy — количество −1', 'cards/buy',
+         'quantity −1: BAD_QUANTITY, в базу ничего не пишется.',
+         {'items': [{'code': 'X2', 'quantity': -1}]},
+         CARDS_BUY_FAIL('BAD_QUANTITY')),
+    post('13 cards/buy — больше 10 карт', 'cards/buy',
+         '11 карт X10 при пределе card_order_max_count = 10: TOO_MANY, в базу ничего не пишется (11 × X10 больше '
+         'и предела суммы card_order_max_amount).',
+         {'code': 'X10', 'quantity': 11},
+         CARDS_BUY_FAIL('TOO_MANY')),
+    post('14 cards/buy — пустая корзина', 'cards/buy',
+         'Корзина, где у всех карт 0: строки с 0 пропускаются, покупать нечего — NO_ITEMS (до правки 10 от 17.12 '
+         'было BAD_QUANTITY). В базу ничего не пишется.',
+         {'items': [{'code': 'X10', 'quantity': 0}, {'code': 'X5', 'quantity': 0}, {'code': 'X2', 'quantity': 0}]},
+         CARDS_BUY_FAIL('NO_ITEMS')),
 ]
 
 app_collection = {
@@ -256,7 +287,8 @@ app_collection = {
             'в RealPay и кешируют токен — как приложение перед оплатой.\n\n'
             '1. Вкладка Variables этой коллекции: вписать в et_token свой токен easy-trip. Значение остаётся '
             'только на этом компьютере, кнопку Share не нажимать.\n'
-            '2. Запустить коллекцию целиком (Run). 08 и 10 работают только после 09 и P04.\n'
+            '2. Запустить коллекцию целиком (Run). 08 и 10 работают только после 09 и P04, 11–14 и пределы заказа '
+            'в 01 — после 10 и P05.\n'
             '3. Токены SDK из ответов 09 и 10 никуда не пересылать.\n\n'
             'Ожидаемые ответы — 00-Обзор.md, «Проверка на сервере». Генерирует tools/gen_postman.py.'),
         'schema': 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
