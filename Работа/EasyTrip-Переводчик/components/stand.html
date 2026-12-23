@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Стенд: переводчик easy-trip</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/vue/2.7.16/vue.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/vue-router/3.6.5/vue-router.js"></script>
+<style>
+  /* Раскладка платформы: страница едет внутри контейнера, а не в окне */
+  html, body { height: 100%; margin: 0; }
+  body { font: 15px/1.5 "Segoe UI", Roboto, Arial, sans-serif; }
+  .stand-layout {
+    /* переменные платформы, которыми пользуется компонент (значения — с макета 137) */
+    --color-dark-blue: #10172A;
+    --color-blue: #1859ED;
+    --color-white: #FFFFFF;
+    --font-inter-bold: "Segoe UI Semibold", "Segoe UI", Roboto, Arial, sans-serif;
+    --font-inter-medium: "Segoe UI", Roboto, Arial, sans-serif;
+    --transition: all .3s ease;
+    height: 100vh; overflow: hidden; display: flex; flex-direction: column; background: #fff;
+  }
+  .stand-header {
+    flex: 0 0 56px; display: flex; align-items: center; padding: 0 20px;
+    background: #10172A; color: #fff; font-weight: 600;
+  }
+  .stand-body { flex: 1 1 auto; overflow: auto; }
+  .stand-page { max-width: 1200px; margin: 0 auto; padding: 24px 15px 160px; }
+  .stand-panel {
+    position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 999;
+    display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
+    padding: 8px 10px; border-radius: 10px; background: rgba(16, 23, 42, .92); color: #fff;
+    font: 12px/1 "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  .stand-panel .grp { display: inline-flex; gap: 4px; align-items: center; }
+  .stand-panel button, .stand-panel select {
+    padding: 5px 8px; border: 0; border-radius: 6px; background: #334155; color: #fff; font: inherit; cursor: pointer;
+  }
+  .stand-panel button.on { background: #1859ED; }
+  .stand-toasts {
+    position: fixed; top: 64px; right: 12px; z-index: 1000; width: 320px;
+    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  }
+  .stand-toast {
+    padding: 10px 12px; border-radius: 8px; background: #fff; font-size: 13px;
+    box-shadow: 0 6px 20px rgba(16, 23, 42, .16); border-left: 4px solid #DC2626;
+  }
+  .stand-toast.warning { border-left-color: #F59E0B; }
+  .stand-toast b { display: block; margin-bottom: 2px; }
+  .stand-err {
+    margin: 40px auto; max-width: 700px; padding: 20px; border: 1px solid #d99; border-radius: 10px;
+    background: #fee; font: 14px/1.6 monospace; white-space: pre-wrap;
+  }
+</style>
+<style id="stand-css"></style>
+</head>
+<body>
+<div class="stand-layout">
+  <div class="stand-header">Easy Trip — стенд переводчика (v2-panel-translator-et)</div>
+  <div class="stand-body">
+    <div id="app">
+      <div class="stand-page">
+        <!-- Смена языка сайта и вход на платформе перерисовывают страницу — :key -->
+        <v2-panel-translator-et :key="'c-' + site + '-' + user + '-' + epoch"></v2-panel-translator-et>
+      </div>
+
+      <div class="stand-panel">
+        <span class="grp">сайт:
+          <button v-for="l in ['uz', 'la', 'ru', 'en', 'qq']" :key="l" :class="{ on: site === l }" @click="setSite(l)">{{ l }}</button>
+        </span>
+        <span class="grp">вход:
+          <button v-for="u in users" :key="u.id" :class="{ on: user === u.id }" @click="setUser(u.id)">{{ u.name }}</button>
+        </span>
+        <span class="grp">MyMemory:
+          <select v-model="fake.mymemory">
+            <option v-for="v in ['live', 'ok', 'quota', 'null', 'throw', 'entities']" :key="v" :value="v">{{ v }}</option>
+          </select>
+        </span>
+        <span class="grp">rs-voice:
+          <select v-model="fake.rsvoice">
+            <option v-for="v in ['ok', 'null', 'error']" :key="v" :value="v">{{ v }}</option>
+          </select>
+        </span>
+        <span class="grp">распознавание:
+          <select v-model="fake.stt">
+            <option v-for="v in ['ok', 'empty', 'null', 'processing', 'throw']" :key="v" :value="v">{{ v }}</option>
+          </select>
+        </span>
+        <button :class="{ on: tts }" @click="toggleTts">озвучка сервера: {{ tts ? 'вкл' : 'выкл' }}</button>
+        <button @click="resetPair" title="Забыть пару языков, выбранную в переводчике">сброс пары</button>
+        <button @click="epoch++">пересоздать</button>
+      </div>
+
+      <div class="stand-toasts">
+        <div v-for="x in toasts" :key="x.id" class="stand-toast" :class="x.variant"><b>{{ x.title }}</b>{{ x.msg }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/*
+  Стенд по п.11 справочника: компонент читается из тех же трёх файлов, что уходят в конструктор.
+  $api — как axios платформы (полный адрес, ответ {status, data}, ошибка с response), $const.API_ENDPOINT
+  и $bvToast — как у платформы. Запросы идут в serve.py: стадии P01 на локальных копиях баз.
+
+  Запуск: python -I serve.py  ->  http://127.0.0.1:8767/
+*/
+(function () {
+  var USERS = [
+    { id: '', name: 'гость' },
+    { id: '00000000-0000-4000-8000-0000000051a1', name: 'польз. 1' },
+    { id: '00000000-0000-4000-8000-0000000051a2', name: 'польз. 2' }
+  ];
+  var shared = Vue.observable({
+    fake: { mymemory: 'live', rsvoice: 'ok', stt: 'ok' },
+    toasts: []
+  });
+  var toastId = 0;
+
+  function request(method, url, body) {
+    var headers = { 'X-Stand': JSON.stringify(shared.fake) };
+    var token = localStorage.getItem('auth_token');
+    if (token) headers.Authorization = 'Bearer ' + token;
+    var init = { method: method, headers: headers };
+    if (body !== undefined) {
+      if (body instanceof FormData) init.body = body;
+      else { init.body = JSON.stringify(body); headers['Content-Type'] = 'application/json'; }
+    }
+    return fetch(url, init).then(function (r) {
+      return r.text().then(function (t) {
+        var data = null;
+        try { data = t ? JSON.parse(t) : null; } catch (e) { data = t; }
+        var res = { status: r.status, data: data };
+        if (r.status >= 200 && r.status < 300) return res;
+        var err = new Error('Request failed with status code ' + r.status);
+        err.response = res;
+        throw err;
+      });
+    });
+  }
+
+  Vue.prototype.$api = {
+    get: function (url) { return request('GET', url); },
+    post: function (url, body) { return request('POST', url, body); }
+  };
+  Vue.prototype.$const = { API_ENDPOINT: window.location.origin + '/api/' };
+  Vue.prototype.$bvToast = {
+    toast: function (msg, opts) {
+      var x = { id: ++toastId, msg: msg, title: (opts && opts.title) || '', variant: (opts && opts.variant) || '' };
+      shared.toasts.push(x);
+      setTimeout(function () {
+        var i = shared.toasts.indexOf(x);
+        if (i >= 0) shared.toasts.splice(i, 1);
+      }, (opts && opts.autoHideDelay) || 4000);
+    }
+  };
+
+  var text = function (p) {
+    return fetch(p).then(function (r) {
+      if (!r.ok) throw new Error(p + ' -> HTTP ' + r.status);
+      return r.text();
+    });
+  };
+
+  Promise.all([
+    text('v2-panel-translator-et/content.txt'),
+    text('v2-panel-translator-et/js.txt'),
+    text('v2-panel-translator-et/css.txt'),
+    fetch('/stand/state').then(function (r) { return r.json(); })
+  ]).then(function (parts) {
+    document.getElementById('stand-css').textContent = parts[2];
+    var opts = new Function('return (' + parts[1] + ')')();   // поле js — голый объект
+    opts.template = parts[0];
+    Vue.use(VueRouter);
+    Vue.component('v2-panel-translator-et', opts);
+
+    window.vm = new Vue({
+      el: '#app',
+      router: new VueRouter({ mode: 'history', routes: [{ path: '*', name: 'translator' }] }),
+      data: {
+        site: localStorage.getItem('platon_locale') || 'uz',
+        user: localStorage.getItem('auth_token') || '',
+        users: USERS,
+        fake: shared.fake,
+        toasts: shared.toasts,
+        tts: parts[3].tts === true,
+        epoch: 0
+      },
+      methods: {
+        setSite: function (l) {
+          localStorage.setItem('platon_locale', l);
+          this.site = l;
+        },
+        setUser: function (id) {
+          if (id) localStorage.setItem('auth_token', id);
+          else localStorage.removeItem('auth_token');
+          this.user = id;
+        },
+        resetPair: function () {
+          localStorage.removeItem('et_translator_pair');
+          this.epoch++;
+        },
+        toggleTts: function () {
+          var self = this;
+          fetch('/stand/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ on: !this.tts }) })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { self.tts = d.tts === true; self.epoch++; });
+        }
+      }
+    });
+  }).catch(function (e) {
+    document.getElementById('app').innerHTML =
+      '<div class="stand-err">Стенд не поднялся:\n' + e.message + '\n\nОткрывать нужно через serve.py:\npython -I serve.py</div>';
+  });
+})();
+</script>
+</body>
+</html>

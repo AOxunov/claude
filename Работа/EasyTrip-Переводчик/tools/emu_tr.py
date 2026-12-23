@@ -1,0 +1,569 @@
+"""Сценарий P01 на локальных копиях: стадии переводчика через эмулятор бонусных карт (emu.py), с
+поддельными MyMemory и rs-voice вместо http платформы.
+
+  python -I emu_tr.py <emu.py> <папка для временных файлов> [база platon] [база microservice]
+  python -I emu_tr.py <emu.py> <папка> [база platon] [база microservice] --live
+
+Базы по умолчанию — pl_tr (platon с P01) и ms_tr (microservice с 01-DDL и 02-Фразы). Копии одноразовые:
+сценарий пишет в microservice историю, счётчики, сбои и файлы-записи.
+
+Модуль годится и для импорта: setup() + call() — так стенд компонента (components/serve.py) ходит в
+те же стадии на тех же базах.
+
+http в JS-стадиях подменён (FAKE ниже): MyMemory и rs-voice отвечают по сценарию — как положено,
+квота, пустота (так платформа отдаёт 4xx), исключение. platform = template изображает RestTemplate
+с адресом-строкой: он сам кодирует адрес и превращает наш %XX в %25XX.
+--live — в конце один перевод настоящими MyMemory и rs-voice через curl (ключ rs-voice — из
+переменной RSV_KEY, в файлы не пишется).
+"""
+import json
+import os
+import subprocess
+import sys
+
+KEY = 'test-key'
+FAKE = {}             # поведение поддельных сервисов на один вызов эндпоинта
+CALLS = []            # запросы JS-стадий наружу за этот вызов
+ns = {'__name__': 'emu'}
+eps = {}
+cfg = {'work': ''}
+psql = emu_call = check = None
+StageError = Exception
+
+FAKE_HTTP = r"""
+const calls = [];
+const MM_PAIRS = new Set(['uz|en', 'en|uz', 'uz|ru', 'ru|uz', 'ru|en', 'en|ru']);
+const cp = require('child_process');
+const fs = require('fs');
+
+// RestTemplate с адресом-строкой: в каждом параметре кодирует всё, что там не разрешено, и %
+// тоже — уже закодированное кодируется второй раз. + и , разрешены и уходят как есть.
+function templateEncode(url) {
+  if (/[{}]/.test(url)) throw new Error('Not enough variables available to expand');
+  const i = url.indexOf('?');
+  if (i < 0) return url;
+  const enc = s => Array.from(Buffer.from(s, 'utf8')).map(b => {
+    const c = String.fromCharCode(b);
+    return b < 128 && /[A-Za-z0-9\-._~!$'()*+,;:@\/?]/.test(c) ? c : '%' + b.toString(16).toUpperCase().padStart(2, '0');
+  }).join('');
+  return url.slice(0, i) + '?' + url.slice(i + 1).split('&').map(kv => {
+    const j = kv.indexOf('=');
+    return j < 0 ? enc(kv) : enc(kv.slice(0, j)) + '=' + enc(kv.slice(j + 1));
+  }).join('&');
+}
+
+// Разбор запроса так, как PHP-сервер MyMemory: + — пробел, %XX — байт
+function parseQuery(s) {
+  const out = {};
+  const i = s.indexOf('?');
+  for (const kv of s.slice(i + 1).split('&')) {
+    if (!kv) continue;
+    const j = kv.indexOf('=');
+    const dec = x => decodeURIComponent(x.replace(/\+/g, ' '));
+    out[dec(j < 0 ? kv : kv.slice(0, j))] = dec(j < 0 ? '' : kv.slice(j + 1));
+  }
+  return out;
+}
+
+function mymemory(wire) {
+  const b = FAKE.mymemory || 'ok';
+  if (b === 'null') return null;
+  if (b === 'throw') throw new Error('I/O error on GET request: Read timed out');
+  if (b === 'quota') return {responseData: {translatedText: 'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY. NEXT AVAILABLE IN 10 HOURS', match: 0},
+                             quotaFinished: true, responseStatus: 429, responseDetails: 'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY.'};
+  const qs = parseQuery(wire);
+  const lp = (qs.langpair || '').toLowerCase();
+  if (!MM_PAIRS.has(lp)) {
+    const msg = "'" + lp.toUpperCase() + "' IS AN INVALID TARGET LANGUAGE . EXAMPLE: LANGPAIR=EN|IT USING 2 LETTER ISO OR RFC3066 LIKE ZH-CN.";
+    return {responseData: {translatedText: msg, match: 0}, quotaFinished: false, responseStatus: '403', responseDetails: msg};
+  }
+  let t = '[' + lp + '] ' + qs.q;
+  if (b === 'entities') t = t.replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+  const r = {responseData: {translatedText: t, match: 0.85}, quotaFinished: false, responseStatus: 200, responseDetails: '', matches: []};
+  return b === 'string' ? JSON.stringify(r) : r;
+}
+
+function rsTranslate(body, h) {
+  const b = FAKE.rsvoice || 'ok';
+  if (h['Authorization'] !== 'Bearer ' + FAKE.key) return null;
+  if (b === 'null') return null;
+  if (b === 'error') return {error: {code: 'limit_exceeded', message: 'Oylik limit tugadi'}};
+  const j = JSON.parse(body);
+  return {translation: '<rs ' + j.source + '>' + j.target + '> ' + j.text, source: j.source, target: j.target};
+}
+
+function rsStt(body, h) {
+  const b = FAKE.stt || 'ok';
+  if (h['Content-Type'] !== 'application/x-www-form-urlencoded')
+    return {error: {code: 'invalid_request', message: 'file yoki audio_url yuborilishi kerak'}};
+  if (h['Authorization'] !== 'Bearer ' + FAKE.key) return null;
+  const f = parseQuery('?' + body);
+  if (!f.audio_url) return {error: {code: 'invalid_request', message: 'file yoki audio_url yuborilishi kerak'}};
+  if (b === 'null') return null;
+  if (b === 'throw') throw new Error('I/O error on POST request: Connection reset');
+  if (b === 'processing') return {job_id: 'job_9', status: 'processing'};
+  if (b === 'empty') return {job_id: 'job_8', status: 'completed', duration: 1.5, language: f.language, text: '', segments: []};
+  return {job_id: 'job_7', status: 'completed', duration: 3.2, language: f.language,
+          text: 'Registon maydoniga qanday borsam bo\u2018ladi?', segments: []};
+}
+
+function curl(argv) {
+  const out = cp.execFileSync('curl', ['-s', '-m', '60'].concat(argv), {encoding: 'utf8', maxBuffer: 1e7});
+  try { return JSON.parse(out); } catch (e) { return out; }
+}
+function hdr(h) { return [].concat(...Object.keys(h || {}).map(k => ['-H', k + ': ' + h[k]])); }
+function live(url) {
+  return FAKE.live === true || (FAKE.live_hosts || []).some(h => url.indexOf('https://' + h + '/') === 0);
+}
+
+const http = {
+  get(url, h) {
+    if (live(url)) { calls.push({m: 'GET', url}); return curl([url].concat(hdr(h))); }
+    const wire = FAKE.platform === 'template' ? templateEncode(url) : url;
+    calls.push({m: 'GET', url: wire, headers: h});
+    if (wire.startsWith('https://api.mymemory.translated.net/get?')) return mymemory(wire);
+    throw new Error('неожиданный GET ' + url);
+  },
+  post(url, body, h) {
+    if (live(url)) {
+      const f = FAKE.work + '/emu_tr_body.txt';
+      fs.writeFileSync(f, body, 'utf8');
+      calls.push({m: 'POST', url});
+      return curl(['-X', 'POST', url, '--data-binary', '@' + f].concat(hdr(h)));
+    }
+    calls.push({m: 'POST', url, body, headers: h});
+    if (url === 'https://rs-voice.uz/v1/translate') return rsTranslate(body, h);
+    if (url === 'https://rs-voice.uz/v1/stt/transcribe') return rsStt(body, h);
+    throw new Error('неожиданный POST ' + url);
+  }
+};
+"""
+
+
+def run_node(code, vars_):
+    """Как run_node в emu.py, плюс поддельный http и журнал вызовов."""
+    path = os.path.join(cfg['work'], 'emu_tr_js.js')
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('const FAKE = %s;\n' % json.dumps(FAKE, ensure_ascii=False))
+        f.write(FAKE_HTTP)
+        f.write('const variables = %s;\n' % json.dumps(vars_, ensure_ascii=False))
+        f.write('const throws = {responseException: (c, m) => { const e = new Error(m); e.http = c; throw e; }};\n')
+        f.write('let out;\ntry { const r = (function () {\n%s\n})(); out = {result: r === undefined ? null : r}; }\n' % code)
+        f.write('catch (e) { out = {__error: (e.http ? e.http + ": " : "") + e.message}; }\n')
+        f.write('out.calls = calls;\nprocess.stdout.write(JSON.stringify(out));\n')
+    r = subprocess.run([ns['NODE'], path], capture_output=True)
+    if r.returncode != 0:
+        raise StageError('Node: ' + r.stderr.decode('utf-8', 'replace').strip()[-400:])
+    v = json.loads(r.stdout.decode('utf-8'))
+    CALLS.extend(v['calls'])
+    if '__error' in v:
+        raise StageError(v['__error'])
+    return v['result']
+
+
+def setup(emu_path, work, db_pl='pl_tr', db_ms='ms_tr'):
+    """emu.py бонусных карт с подменой run_node и баз; эндпоинты P01 — из platon."""
+    global psql, emu_call, check, StageError
+    cfg['work'] = work
+    src = open(emu_path, encoding='utf-8').read()
+    src = src[:src.rindex('\nmain()')]
+    saved = sys.argv
+    sys.argv = ['emu', work]
+    try:
+        exec(compile(src, 'emu.py', 'exec'), ns)
+    finally:
+        sys.argv = saved
+    orig = ns['psql']
+    ns['psql'] = lambda db, sql: orig({'platon': db_pl, 'microservice': db_ms}[db], sql)
+    ns['run_node'] = run_node
+    psql, emu_call, check, StageError = ns['psql'], ns['call'], ns['check'], ns['StageError']
+    rows = psql('platon', """
+select json_agg(json_build_object(
+        'method', e.method, 'path', e.path, 'auth', e.auth_handler, 'tx', e.has_transaction,
+        'cache', e.result_cached_seconds,
+        'stages', (select json_agg(json_build_object('sort', s.sort_order, 'alias', s.alias, 'handler', s.handler,
+                                                     'attributes', s.attributes, 'cond', s.access_condition,
+                                                     'state', s.state, 'ser', s.serialize_result)
+                                   order by s.sort_order)
+                   from api_stages s where s.endpoint_id = e.id)))
+from api_endpoints e
+where e.state = 1 and e.path like 'v1/ti/translator/%';
+""").strip()
+    eps.clear()
+    eps.update({(x['method'], x['path']): x for x in json.loads(rows or '[]')})
+
+T1 = '00000000-0000-4000-8000-00000000e001'
+T2 = '00000000-0000-4000-8000-00000000e002'
+T3 = '00000000-0000-4000-8000-00000000e003'
+T4 = '00000000-0000-4000-8000-00000000e004'
+A = 'v1/ti/translator/'
+VOICE_DIR = '/srv/platon/backend/resource/media/images/translator_voice/'
+
+
+def call(method, path, params=None, user=None, **fake):
+    FAKE.clear()
+    FAKE.update({'key': KEY, 'platform': 'asis', 'work': cfg['work'].replace('\\', '/')})
+    FAKE.update(fake)
+    del CALLS[:]
+    body, log, err = emu_call(eps, method, path, params, {'id': user, 'username': 'emu'} if user else {})
+    return body, err
+
+
+def tr(text, source='uz', target='en', user=T1, **fake):
+    return call('POST', A + 'translate', {'text': text, 'source': source, 'target': target}, user, **fake)
+
+
+def ms(sql):
+    return psql('microservice', sql).strip()
+
+
+def setting(code, value):
+    ms("update project.ti_translator_settings set value = %s where code = '%s';"
+       % ('null' if value is None else "'%s'" % value, code))
+
+
+def errors_since(mark):
+    return ms("select coalesce(string_agg(provider, ',' order by id), '') from project.ti_translator_errors where id > %d;" % mark)
+
+
+def last_error_id():
+    return int(ms('select coalesce(max(id), 0) from project.ti_translator_errors;'))
+
+
+def voice_file(fid, user, ext='webm', size=48000, path=None, state=1):
+    ms("""insert into project.files (id, category_id, content_type, created_at, extension, name, path, size, state,
+                                  version, save_mode, created_by)
+values ('%s', 8, 'audio/webm', localtimestamp, '%s', 'voice.%s', '%s', %d, %d, 1, 'SYSTEM_SERVER', '%s');"""
+       % (fid, ext, ext, path or (VOICE_DIR + fid + '.' + ext), size, state, user))
+
+
+def scenario(live):
+    print('эндпоинтов из platon:', len(eps), ' стадий:', sum(len(x['stages']) for x in eps.values()))
+    expect = {('GET', A + 'phrases'): (None, 2, 300), ('POST', A + 'translate'): ('bearer', 4, 0),
+              ('GET', A + 'history'): ('bearer', 2, 0), ('POST', A + 'like'): ('bearer', 2, 0),
+              ('POST', A + 'stt'): ('bearer', 4, 0)}
+    got = {k: (v['auth'], len(v['stages']), v['cache']) for k, v in eps.items()}
+    check(got == expect, 'P01: 5 эндпоинтов, phrases открыт и с кэшем 300 с, остальные bearer', got)
+    check(eps[('POST', A + 'translate')]['tx'] is False and eps[('POST', A + 'stt')]['tx'] is False
+          and eps[('POST', A + 'like')]['tx'] is True, 'транзакция: translate и stt — нет (счётчик лимита не откатится), like — да')
+
+    setting('rsvoice_api_key', KEY)
+    setting('mymemory_email', 'emu@example.com')
+
+    print('== фразы')
+    b, err = call('GET', A + 'phrases')
+    cats = (b or {}).get('categories', [])
+    check(err is None and b['langs'] == ['uz', 'ru', 'en'] and b['max_text_length'] == 500
+          and b['voice_max_bytes'] == 1048576 and b['stt'] is True and b['tts'] is False
+          and [c['code'] for c in cats] == ['greeting', 'restaurant', 'taxi', 'hotel', 'shopping', 'sights', 'emergency'],
+          'phrases: 3 языка, 500 символов, запись до 1 МБ, микрофон есть, серверной озвучки нет, 7 разделов', (b, err))
+    check(sum(len(c['phrases']) for c in cats) == 53
+          and all(set(p['texts']) == {'uz', 'ru', 'en'} for c in cats for p in c['phrases'])
+          and all(set(c['names']) == {'uz', 'la', 'ru', 'en'} for c in cats),
+          'phrases: 53 фразы, у каждой uz/ru/en, у разделов подписи uz/la/ru/en')
+    check(cats and cats[0]['phrases'][0] == {'code': 'greeting.hello', 'texts': {'uz': 'Assalomu alaykum!', 'ru': 'Здравствуйте!', 'en': 'Hello!'}},
+          'первая фраза — Assalomu alaykum!', cats and cats[0]['phrases'][0])
+    ms("update project.ti_translator_phrases set state = 0 where category_code = 'sights';")
+    b, err = call('GET', A + 'phrases')
+    check(err is None and 'sights' not in [c['code'] for c in b['categories']], 'раздел без живых фраз не отдаётся')
+    ms("update project.ti_translator_phrases set state = 1 where category_code = 'sights';")
+
+    print('== перевод: отказы до внешних сервисов')
+    for params, reason, label in (
+            ({'text': 'Salom', 'source': 'uz', 'target': 'en'}, 'NO_USER', 'без пользователя'),):
+        b, err = call('POST', A + 'translate', params, None)
+        check(err is None and b == {'reason': reason} and not CALLS, 'translate %s — %s, наружу не ходили' % (label, reason), (b, err, CALLS))
+    for text, s, t, reason, label in (
+            ('', 'uz', 'en', 'EMPTY', 'пустой текст'),
+            ('  \n\t ', 'uz', 'en', 'EMPTY', 'одни пробелы'),
+            ('Salom', 'tr', 'en', 'BAD_LANG', 'турецкий не поддержан'),
+            ('Salom', 'uz', None, 'BAD_LANG', 'нет target'),
+            ('Salom', 'en', 'EN', 'SAME_LANG', 'один язык (регистр не важен)'),
+            ('a' * 501, 'uz', 'en', 'TOO_LONG', '501 символ')):
+        b, err = tr(text, s, t)
+        check(err is None and b == {'reason': reason} and not CALLS, 'translate, %s — %s' % (label, reason), (b, err, CALLS))
+    b, err = tr('a' * 500)
+    check(err is None and b['reason'] is None and len(b['source_text']) == 500, 'ровно 500 символов — переводится', (err, b and b['reason']))
+
+    print('== перевод MyMemory')
+    mark = last_error_id()
+    b, err = tr('  Registon maydoniga qanday borsam bo‘ladi?\r\n', 'uz', 'en')
+    check(err is None and b['reason'] is None and b['provider'] == 'mymemory' and b['is_liked'] is False
+          and b['source_text'] == 'Registon maydoniga qanday borsam bo‘ladi?'
+          and b['translated_text'] == '[uz|en] Registon maydoniga qanday borsam bo‘ladi?',
+          'translate uz→en: MyMemory, текст без пробелов по краям', (b, err))
+    first_id = b and b['id']
+    url = CALLS[0]['url'] if CALLS else ''
+    check(len(CALLS) == 1 and url.startswith('https://api.mymemory.translated.net/get?q=Registon%20maydoniga')
+          and '&langpair=uz%7Cen&de=emu%40example.com' in url, 'один GET к MyMemory: текст закодирован, почта в de', CALLS)
+    check(errors_since(mark) == '', 'сбоев не записано')
+
+    b, err = tr('Registon maydoniga qanday borsam bo‘ladi?', 'uz', 'en')
+    check(err is None and b['id'] == first_id and b['provider'] == 'mymemory' and not CALLS,
+          'тот же текст ещё раз — из истории, наружу не ходили, та же строка', (b, err, CALLS))
+    b, err = tr('Registon maydoniga qanday borsam bo‘ladi?', 'uz', 'ru')
+    check(err is None and b['id'] != first_id and b['translated_text'].startswith('[uz|ru]') and len(CALLS) == 1,
+          'тот же текст на другой язык — новый перевод', (b, err))
+
+    print('== черновик: дописывание фразы не плодит строк')
+    n0 = ms("select count(*) from project.ti_translator_history where user_id = '%s';" % T2)
+    b1, _ = tr('Rahmat', 'uz', 'ru', T2)
+    b2, _ = tr('Rahmat, juda', 'uz', 'ru', T2)
+    b3, _ = tr('Rahmat, juda mazali!', 'uz', 'ru', T2)
+    b4, _ = tr('Rahmat, juda', 'uz', 'ru', T2)
+    n1 = ms("select count(*) from project.ti_translator_history where user_id = '%s';" % T2)
+    check(b1['id'] == b2['id'] == b3['id'] == b4['id'] and n0 == '0' and n1 == '1'
+          and b3['source_text'] == 'Rahmat, juda mazali!' and b4['source_text'] == 'Rahmat, juda',
+          'Rahmat → Rahmat, juda → …mazali! → стёрли хвост: одна строка-черновик', (b1, b4, n1))
+    b5, _ = tr('Xayr', 'uz', 'ru', T2)
+    check(b5['id'] != b1['id'], 'другой текст — новая строка')
+    ms("update project.ti_translator_history set updated_at = now() - interval '3 minutes' where id = '%s';" % b5['id'])
+    b6, _ = tr('Xayr, do‘stim', 'uz', 'ru', T2)
+    check(b6['id'] != b5['id'], 'продолжение через 3 минуты — уже новая строка')
+    b7, _ = tr('Xayr, do‘stim!', 'uz', 'en', T2)
+    check(b7['id'] != b6['id'], 'продолжение другой парой языков — новая строка')
+
+    print('== ответы MyMemory')
+    b, err = tr('Men adashib qoldim', 'uz', 'en', T2, mymemory='entities')
+    check(err is None and b['translated_text'] == "[uz|en] Men adashib qoldim" and b['provider'] == 'mymemory',
+          'сущности &#39; &quot; — разбираются (здесь их нет — текст тот же)', b)
+    b, err = tr("Bu 'osh' emas, \"palov\"", 'uz', 'en', T2, mymemory='entities')
+    check(err is None and b['translated_text'] == "[uz|en] Bu 'osh' emas, \"palov\"", "&#39; и &quot; → ' и \"", b)
+    b, err = tr('Choy bering', 'uz', 'en', T2, mymemory='string')
+    check(err is None and b['provider'] == 'mymemory' and b['translated_text'] == '[uz|en] Choy bering',
+          'http.get отдал строку, а не объект — разбирается', (b, err))
+
+    print('== запасной rs-voice')
+    for behaviour, label in (('quota', 'квота MyMemory кончилась'), ('null', 'MyMemory 4xx — пустой ответ'),
+                             ('throw', 'MyMemory: исключение (таймаут)')):
+        mark = last_error_id()
+        b, err = tr('Non bering, iltimos ' + behaviour, 'uz', 'en', T3, mymemory=behaviour)
+        check(err is None and b['reason'] is None and b['provider'] == 'rsvoice'
+              and b['translated_text'] == '<rs uz>en> Non bering, iltimos ' + behaviour
+              and errors_since(mark) == 'mymemory', '%s → rs-voice, сбой MyMemory записан' % label, (b, err))
+    post = [c for c in CALLS if c['m'] == 'POST']
+    check(len(post) == 1 and post[0]['headers']['Authorization'] == 'Bearer ' + KEY
+          and json.loads(post[0]['body']) == {'text': 'Non bering, iltimos throw', 'source': 'uz', 'target': 'en'},
+          'rs-voice: ключ в Authorization, тело {text, source, target}', post)
+    mark = last_error_id()
+    b, err = tr('Suv bering', 'uz', 'en', T3, mymemory='quota', rsvoice='error')
+    check(err is None and b == {'reason': 'FAILED'} and errors_since(mark) == 'mymemory,rsvoice',
+          'оба не перевели — FAILED, оба сбоя записаны', (b, err))
+    b, err = tr('Suv bering', 'uz', 'en', T3, mymemory='null', rsvoice='null')
+    check(err is None and b == {'reason': 'FAILED'}, 'оба пустые — FAILED', (b, err))
+    check(ms("select count(*) from project.ti_translator_history where user_id = '%s' and source_text = 'Suv bering';" % T3) == '0',
+          'неудачный перевод в историю не попал')
+
+    setting('rsvoice_api_key', None)
+    mark = last_error_id()
+    b, err = tr('Suv bering', 'uz', 'en', T3, mymemory='quota')
+    check(err is None and b == {'reason': 'FAILED'} and not [c for c in CALLS if c['m'] == 'POST']
+          and errors_since(mark) == 'mymemory,rsvoice', 'без ключа rs-voice не вызывается', (b, err, CALLS))
+    setting('rsvoice_api_key', KEY)
+
+    setting('providers', 'rsvoice,mymemory')
+    b, err = tr('Qayerdasiz?', 'uz', 'en', T3)
+    check(err is None and b['provider'] == 'rsvoice' and len(CALLS) == 1, 'providers = rsvoice,mymemory — первым rs-voice', (b, err))
+    setting('providers', 'mymemory,rsvoice')
+
+    print('== платформа кодирует адрес сама (RestTemplate)')
+    mark = last_error_id()
+    b, err = tr('Tuz & qalampir + choy = 100% {mazali}', 'uz', 'en', T3, platform='template')
+    gets = [c for c in CALLS if c['m'] == 'GET']
+    check(err is None and b['provider'] == 'mymemory_raw'
+          and b['translated_text'] == '[uz|en] Tuz & qalampir + choy = 100% {mazali}'
+          and len(gets) == 2 and '%257C' in gets[0]['url'] and errors_since(mark) == 'mymemory',
+          'auto: encoded сломался (%7C стал %257C) → raw перевёл, & + = % { } целы', (b, err, gets))
+    b, err = tr('Assalomu alaykum, do‘stlar!', 'uz', 'ru', T3, platform='template')
+    check(err is None and b['provider'] == 'mymemory_raw' and b['translated_text'] == '[uz|ru] Assalomu alaykum, do‘stlar!',
+          'raw: кириллица и ‘ доходят как есть', (b, err))
+    setting('mymemory_query', 'raw')
+    b, err = tr('Raw rejimi', 'uz', 'en', T3, platform='template')
+    gets = [c for c in CALLS if c['m'] == 'GET']
+    check(err is None and b['provider'] == 'mymemory_raw' and len(gets) == 1, 'mymemory_query = raw — сразу raw, без лишнего запроса', (b, err))
+    setting('mymemory_query', 'encoded')
+    b, err = tr('Faqat encoded', 'uz', 'en', T3, platform='template')
+    check(err is None and b['provider'] == 'rsvoice', 'mymemory_query = encoded на такой платформе — выручает rs-voice', (b, err))
+    setting('mymemory_query', 'auto')
+    b, err = tr('Kvota tugadi', 'uz', 'en', T3, mymemory='quota')
+    gets = [c for c in CALLS if c['m'] == 'GET']
+    check(err is None and b['provider'] == 'rsvoice' and len(gets) == 1, 'auto: при квоте raw не пробуем — сразу rs-voice', (b, gets))
+
+    print('== лимиты')
+    setting('translate_per_minute', '3')
+    res = [tr('Limit %d' % i, 'uz', 'en', T4)[0]['reason'] for i in range(4)]
+    check(res == [None, None, None, 'RATE_MINUTE'], '3 в минуту: четвёртый — RATE_MINUTE', res)
+    setting('translate_per_minute', '30')
+    setting('translate_per_day', '4')
+    res = [tr('Kun %d' % i, 'uz', 'en', T4)[0]['reason'] for i in range(2)]
+    check(res == [None, 'RATE_DAY'], '4 в день: пятый за день — RATE_DAY (отказы не считаются)', res)
+    setting('translate_per_day', '500')
+
+    print('== история')
+    h, err = call('GET', A + 'history', {'limit': '2'}, T2)
+    check(err is None and h['reason'] is None and len(h['items']) == 2 and h['has_more'] is True
+          and h['items'][0]['source_text'] == 'Choy bering', 'history limit 2: два последних, есть ещё', (h, err))
+    h2, err = call('GET', A + 'history', {'limit': '2', 'offset': '2'}, T2)
+    check(err is None and len(h2['items']) == 2 and not set(x['id'] for x in h2['items']) & set(x['id'] for x in h['items']),
+          'offset 2 — следующие два, без повторов', h2)
+    hall, err = call('GET', A + 'history', {}, T2)
+    check(err is None and len(hall['items']) == 7 and hall['has_more'] is False, 'без limit — до 10, у T2 их 7', hall)
+    hbad, err = call('GET', A + 'history', {'limit': 'abc', 'offset': '-1'}, T2)
+    check(err is None and len(hbad['items']) == 7, 'мусор в limit / offset — по умолчанию, без ошибки', (hbad, err))
+    hb, err = call('GET', A + 'history', {}, None)
+    check(err is None and hb['reason'] == 'NO_USER' and hb['items'] == [], 'без пользователя — NO_USER', hb)
+
+    print('== лайк')
+    lk, err = call('POST', A + 'like', {'id': first_id, 'liked': True}, T1)
+    check(err is None and lk == {'reason': None, 'id': first_id, 'is_liked': True}, 'like true', (lk, err))
+    lk, err = call('POST', A + 'like', {'id': first_id, 'liked': 'true'}, T1)
+    check(err is None and lk['is_liked'] is True, 'повторный like строкой "true" — без изменений', lk)
+    hl, err = call('GET', A + 'history', {'liked': 'true'}, T1)
+    check(err is None and [x['id'] for x in hl['items']] == [first_id] and hl['items'][0]['is_liked'] is True,
+          'history liked=true — только сохранённый', hl)
+    for params, user, label in (({'id': first_id, 'liked': True}, T2, 'чужой перевод'),
+                                ({'id': 'abc', 'liked': True}, T1, 'id не uuid'),
+                                ({'liked': True}, T1, 'без id')):
+        lk, err = call('POST', A + 'like', params, user)
+        check(err is None and lk == {'reason': 'NOT_FOUND'}, 'like, %s — NOT_FOUND' % label, (lk, err))
+    setting('liked_max', '1')
+    other = hall['items'][0]['id']
+    call('POST', A + 'like', {'id': other, 'liked': True}, T2)
+    lk, err = call('POST', A + 'like', {'id': hall['items'][1]['id'], 'liked': True}, T2)
+    check(err is None and lk == {'reason': 'LIKED_LIMIT', 'limit': 1}, 'liked_max 1: второй — LIKED_LIMIT', lk)
+    setting('liked_max', '200')
+
+    print('== обрезка истории')
+    setting('history_keep', '3')
+    tr('Yangi matn', 'uz', 'en', T2)
+    rows = ms("select count(*) filter (where not is_liked) || '|' || count(*) filter (where is_liked) "
+              "from project.ti_translator_history where user_id = '%s';" % T2)
+    check(rows == '3|1', 'history_keep 3: обычных осталось 3, сохранённый на месте', rows)
+    b, err = tr('Choy bering', 'uz', 'en', T2)
+    check(err is None and b['id'] == other and b['is_liked'] is True, 'сохранённый перевод того же текста — из истории, лайк цел', b)
+    setting('history_keep', '50')
+    lk, err = call('POST', A + 'like', {'id': first_id, 'liked': False}, T1)
+    check(err is None and lk['is_liked'] is False
+          and ms("select liked_at is null from project.ti_translator_history where id = '%s';" % first_id) == 't',
+          'like false — снят, liked_at пуст', lk)
+
+    print('== распознавание речи')
+    voice_file('8a81819bemu0000000000001', T1)
+    voice_file('8a81819bemu0000000000002', T2)
+    voice_file('8a81819bemu0000000000003', T1, ext='jpg')
+    voice_file('8a81819bemu0000000000004', T1, path='/srv/platon/backend/resource/media/images/places/8a81819bemu0000000000004.webm')
+    voice_file('8a81819bemu0000000000005', T1, size=2000000)
+    voice_file('8a81819bemu0000000000006', T1)
+    voice_file('8a81819bemu0000000000007', T1)
+    voice_file('8a81819bemu0000000000008', T1, ext='m4a')
+
+    def stt(fid, lang='uz', user=T1, **fake):
+        return call('POST', A + 'stt', {'file_id': fid, 'lang': lang}, user, **fake)
+
+    def state(fid):
+        return ms("select state from project.files where id = '%s';" % fid)
+
+    for fid, lang, user, reason, label in (
+            ('8a81819bemu0000000000001', 'uz', None, 'NO_USER', 'без пользователя'),
+            ('8a81819bemu0000000000007', 'tr', T1, 'BAD_LANG', 'язык tr'),
+            ('../../etc/passwd', 'uz', T1, 'STT_FILE', 'id с / и точками'),
+            ('8a81819bemu0000000000002', 'uz', T1, 'STT_FILE', 'чужая запись'),
+            ('8a81819bemu0000000000003', 'uz', T1, 'STT_FILE', 'не звук (jpg)'),
+            ('8a81819bemu0000000000004', 'uz', T1, 'STT_FILE', 'не из папки записей'),
+            ('8a81819bemu0000000000005', 'uz', T1, 'STT_TOO_BIG', '2 МБ')):
+        b, err = stt(fid, lang, user)
+        check(err is None and b == {'reason': reason} and not CALLS, 'stt, %s — %s, rs-voice не вызывали' % (label, reason), (b, err, CALLS))
+    check(state('8a81819bemu0000000000002') == '1' and state('8a81819bemu0000000000003') == '1'
+          and state('8a81819bemu0000000000004') == '1', 'чужую запись, картинку и файл не из папки записей не скрыли')
+    check(state('8a81819bemu0000000000005') == '0', 'слишком большую свою запись скрыли')
+
+    setting('rsvoice_api_key', None)
+    b, err = stt('8a81819bemu0000000000006')
+    check(err is None and b == {'reason': 'STT_OFF'} and state('8a81819bemu0000000000006') == '0', 'без ключа — STT_OFF, запись скрыта', b)
+    p, _ = call('GET', A + 'phrases')
+    check(p['stt'] is False and p['tts'] is False, 'без ключа phrases: stt и tts — false', p and {k: p[k] for k in ('stt', 'tts')})
+    setting('rsvoice_api_key', KEY)
+    setting('stt_enabled', 'false')
+    voice_file('8a81819bemu0000000000014', T1)
+    b, err = stt('8a81819bemu0000000000014')
+    p, _ = call('GET', A + 'phrases')
+    check(err is None and b == {'reason': 'STT_OFF'} and p['stt'] is False, 'stt_enabled = false — STT_OFF, микрофон в phrases выключен', b)
+    setting('stt_enabled', 'true')
+    setting('tts_enabled', 'true')
+    p, _ = call('GET', A + 'phrases')
+    check(p['tts'] is True, 'tts_enabled = true при ключе — phrases tts: true')
+    setting('tts_enabled', 'false')
+
+    b, err = stt('8a81819bemu0000000000001')
+    post = CALLS[0] if CALLS else {}
+    form = dict(x.split('=', 1) for x in post.get('body', '').split('&')) if post else {}
+    check(err is None and b == {'reason': None, 'text': 'Registon maydoniga qanday borsam bo‘ladi?'},
+          'stt: текст распознан', (b, err))
+    check(post.get('url') == 'https://rs-voice.uz/v1/stt/transcribe'
+          and post['headers']['Content-Type'] == 'application/x-www-form-urlencoded'
+          and form.get('audio_url') == 'https%3A%2F%2Feasy-trip.com%2Ffile%2Fapi%2Fv1%2Fpublic%2Fdownload%2F8a81819bemu0000000000001'
+          and form.get('language') == 'uz', 'stt: форма audio_url + language, ссылка на открытое скачивание', post)
+    check(state('8a81819bemu0000000000001') == '0', 'после распознавания запись скрыта (state 0)')
+    check(ms("select seconds from project.ti_translator_usage where user_id = '%s' and kind = 'stt';" % T1) == '3.2',
+          'секунды речи учтены: 3.2')
+    b, err = stt('8a81819bemu0000000000001')
+    check(err is None and b == {'reason': 'STT_FILE'}, 'та же запись второй раз — STT_FILE', b)
+
+    voice_file('8a81819bemu0000000000009', T1)
+    voice_file('8a81819bemu0000000000010', T1)
+    voice_file('8a81819bemu0000000000011', T1)
+    mark = last_error_id()
+    b, err = stt('8a81819bemu0000000000009', stt='empty')
+    check(err is None and b == {'reason': 'STT_EMPTY'} and state('8a81819bemu0000000000009') == '0', 'тишина — STT_EMPTY, запись скрыта', b)
+    b, err = stt('8a81819bemu0000000000010', stt='null')
+    check(err is None and b == {'reason': 'STT_FAILED'} and errors_since(mark) == 'rsvoice'
+          and state('8a81819bemu0000000000010') == '0', 'rs-voice пустой ответ — STT_FAILED, сбой записан', b)
+    b, err = stt('8a81819bemu0000000000011', stt='processing')
+    check(err is None and b == {'reason': 'STT_FAILED'}, 'долгая обработка (202, job) — STT_FAILED', b)
+    b, err = stt('8a81819bemu0000000000008', 'en', stt='throw')
+    check(err is None and b == {'reason': 'STT_FAILED'} and state('8a81819bemu0000000000008') == '0', 'исключение — STT_FAILED, m4a тоже скрыт', b)
+
+    voice_file('8a81819bemu0000000000012', T1)
+    setting('stt_user_seconds_per_day', '3')
+    b, err = stt('8a81819bemu0000000000012')
+    check(err is None and b == {'reason': 'RATE_DAY'} and not CALLS, 'секунд речи за день больше лимита — RATE_DAY', b)
+    setting('stt_user_seconds_per_day', '600')
+    setting('stt_total_seconds_per_day', '4')   # у T1 за день 3.2 + 1.5 = 4.7 с
+    voice_file('8a81819bemu0000000000013', T2)
+    b, err = stt('8a81819bemu0000000000013', 'ru', T2)
+    check(err is None and b == {'reason': 'STT_BUSY'}, 'общий дневной запас секунд кончился — STT_BUSY и у другого', b)
+    setting('stt_total_seconds_per_day', '7200')
+
+    print('== итог')
+    check(ms("select count(*) from project.ti_translator_history where user_id is null or source_text = '';") == '0', 'мусора в истории нет')
+    check(ms("select count(*) from project.ti_translator_history where is_liked <> (liked_at is not null);") == '0', 'is_liked и liked_at согласованы')
+
+    if live:
+        print('== вживую (curl): MyMemory, затем rs-voice')
+        key = os.environ.get('RSV_KEY', '')
+        setting('mymemory_email', None)
+        setting('rsvoice_api_key', key or None)
+        b, err = tr('Registon maydoniga qanday borsam bo‘ladi?', 'uz', 'en', T4, live=True)
+        print('   MyMemory:', b, err)
+        check(err is None and b['reason'] is None and b['provider'] == 'mymemory' and 'Registan' in b['translated_text'],
+              'MyMemory вживую: uz→en', b)
+        if key:
+            setting('providers', 'rsvoice')
+            b, err = tr('Где ближайшая аптека?', 'ru', 'uz', T4, live=True, key=key)
+            print('   rs-voice:', b, err)
+            check(err is None and b['reason'] is None and b['provider'] == 'rsvoice', 'rs-voice вживую: ru→uz', b)
+            setting('providers', 'mymemory,rsvoice')
+        setting('rsvoice_api_key', None)
+
+    print('== P01:', 'ВСЁ ПРОШЛО' if ns['fails'] == 0 else 'ОШИБОК: %d' % ns['fails'])
+    return ns['fails']
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    setup(*args[0:4])
+    sys.exit(1 if scenario('--live' in sys.argv) else 0)
+
+
+if __name__ == '__main__':
+    main()

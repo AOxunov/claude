@@ -1,0 +1,204 @@
+<div class="ttr-root" :lang="uiLang">
+  <!-- Языки. Под видом кнопки — прозрачный select: родной выбор на телефоне и клавиатура -->
+  <div ref="langs" class="ttr-langs">
+    <label class="ttr-select">
+      <span class="ttr-select__name">{{ langName(src) }}</span>
+      <svg class="ttr-select__arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+        <path d="M12.6668 6L8.00016 10L3.3335 6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <select v-model="srcModel" class="ttr-select__native" :aria-label="t.from">
+        <option v-for="l in langs" :key="'src-' + l" :value="l">{{ langName(l) }}</option>
+      </select>
+    </label>
+    <button type="button" class="ttr-swap" :title="t.swap" :aria-label="t.swap" @click="swap">
+      <svg viewBox="0 0 21 21" fill="none" stroke="currentColor" aria-hidden="true">
+        <path d="M17.5 8.75L3.5 8.75L8.3125 3.5" stroke-width="1.3125" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M3.5 12.25L17.5 12.25L12.6875 17.5" stroke-width="1.3125" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <label class="ttr-select">
+      <span class="ttr-select__name">{{ langName(dst) }}</span>
+      <svg class="ttr-select__arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+        <path d="M12.6668 6L8.00016 10L3.3335 6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <select v-model="dstModel" class="ttr-select__native" :aria-label="t.to">
+        <option v-for="l in langs" :key="'dst-' + l" :value="l">{{ langName(l) }}</option>
+      </select>
+    </label>
+  </div>
+
+  <!-- Гость: перевод и история — после входа, фразы ниже работают и так -->
+  <div v-if="!authed" class="ttr-login">
+    <div class="ttr-login__texts">
+      <p class="ttr-login__title">{{ t.loginTitle }}</p>
+      <p class="ttr-login__text">{{ t.loginText }}</p>
+    </div>
+    <a class="ttr-login__btn" :href="loginHref">{{ t.login }}</a>
+  </div>
+
+  <!-- Ввод и перевод -->
+  <div v-else class="ttr-cards">
+    <div class="ttr-card ttr-card--input">
+      <textarea ref="input" v-model="text" class="ttr-text" :maxlength="maxLen" :placeholder="placeholder"
+                :aria-label="t.placeholder" :lang="src" :disabled="micState === 'busy'"
+                @keydown.enter="onEnter"></textarea>
+      <button v-if="text && micState !== 'busy'" type="button" class="ttr-clear" :title="t.clear" :aria-label="t.clear" @click="clearAll">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true">
+          <path d="M5 5L15 15M15 5L5 15" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <div class="ttr-card__bottom">
+        <span class="ttr-count" :class="{ 'ttr-count--full': text.length >= maxLen }">{{ text.length }} / {{ maxLen }}</span>
+        <div v-if="micOn" class="ttr-mic-box">
+          <span v-if="micState === 'rec'" class="ttr-mic-time">{{ recClock }}</span>
+          <button type="button" class="ttr-mic"
+                  :class="{ 'ttr-mic--rec': micState === 'rec', 'ttr-mic--wait': micState === 'ask' || micState === 'busy' }"
+                  :title="micState === 'rec' ? t.micStop : t.mic" :aria-label="micState === 'rec' ? t.micStop : t.mic"
+                  :aria-pressed="micState === 'rec' ? 'true' : 'false'"
+                  :disabled="micState === 'ask' || micState === 'busy'" @click="toggleMic">
+            <svg v-if="micState === 'rec'" viewBox="0 0 21 21" aria-hidden="true">
+              <rect x="6.5" y="6.5" width="8" height="8" rx="2" fill="currentColor"/>
+            </svg>
+            <svg v-else-if="micState" class="ttr-spin" viewBox="0 0 21 21" fill="none" stroke="currentColor" aria-hidden="true">
+              <path d="M10.5 3.5A7 7 0 1 1 3.5 10.5" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            <svg v-else viewBox="0 0 21 21" fill="none" stroke="currentColor" aria-hidden="true">
+              <path d="M10.5 14C8.08375 14 6.125 12.0412 6.125 9.625V7C6.125 4.58375 8.08375 2.625 10.5 2.625C12.9162 2.625 14.875 4.58375 14.875 7V9.625C14.875 12.0412 12.9162 14 10.5 14Z" stroke-width="1.3125"/>
+              <path d="M11.375 7L14.875 7" stroke-width="1.3125" stroke-linecap="round"/>
+              <path d="M11.375 9.625L14.875 9.625" stroke-width="1.3125" stroke-linecap="round"/>
+              <path d="M17.5 8.75V9.625C17.5 13.491 14.366 16.625 10.5 16.625C6.63401 16.625 3.5 13.491 3.5 9.625V8.75" stroke-width="1.3125" stroke-linecap="round"/>
+              <path d="M10.5 16.625V19.25" stroke-width="1.3125" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ttr-card ttr-card--result" :class="{ 'ttr-card--busy': busy }" :aria-busy="busy ? 'true' : 'false'">
+      <p v-if="error" class="ttr-error" role="alert">{{ error }}</p>
+      <p v-else class="ttr-result" :class="{ 'ttr-result--empty': !result }" :lang="result ? dst : null"
+         aria-live="polite">{{ result || (busy ? t.translating : t.resultPlaceholder) }}</p>
+      <div v-if="result && !error" class="ttr-actions">
+        <button type="button" class="ttr-speak" :class="{ 'ttr-speak--on': speakingKey === 'result' }"
+                :title="speakingKey === 'result' ? t.stop : t.listen" :aria-label="speakingKey === 'result' ? t.stop : t.listen"
+                @click="speak('result', result, dst)">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true">
+            <path d="M3.75 7.75H6.25L9.75 4.75V15.25L6.25 12.25H3.75C3.33579 12.25 3 11.9142 3 11.5V8.5C3 8.08579 3.33579 7.75 3.75 7.75Z" stroke-width="1.3" stroke-linejoin="round"/>
+            <path d="M12.75 7.5C13.4 8.15 13.75 9.05 13.75 10C13.75 10.95 13.4 11.85 12.75 12.5" stroke-width="1.3" stroke-linecap="round"/>
+            <path d="M14.9 5.25C16.15 6.5 16.85 8.2 16.85 10C16.85 11.8 16.15 13.5 14.9 14.75" stroke-width="1.3" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button type="button" class="ttr-pill" @click="copy">
+          <svg v-if="copied" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+            <path d="M3 8.5L6.25 11.75L13 4.75" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <svg v-else viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+            <rect x="5.25" y="5.25" width="8.5" height="8.5" rx="1.75" stroke-width="1.2"/>
+            <path d="M10.75 3.25V3.5M10.75 3.25C10.75 2.56 10.19 2 9.5 2H4C3.03 2 2.25 2.78 2.25 3.75V9.25C2.25 9.94 2.81 10.5 3.5 10.5H3.75" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>
+          <span>{{ copied ? t.copied : t.copy }}</span>
+        </button>
+        <button v-if="current && current.id" type="button" class="ttr-pill" :class="{ 'ttr-pill--on': current.is_liked }"
+                :aria-pressed="current.is_liked ? 'true' : 'false'" :disabled="likeBusy" @click="toggleLike(current)">
+          <svg viewBox="0 0 16 16" :fill="current.is_liked ? 'currentColor' : 'none'" stroke="currentColor" aria-hidden="true">
+            <path d="M8 13.5C8 13.5 2 9.9 2 5.9C2 4.19 3.39 2.8 5.1 2.8C6.3 2.8 7.3 3.4 8 4.4C8.7 3.4 9.7 2.8 10.9 2.8C12.61 2.8 14 4.19 14 5.9C14 9.9 8 13.5 8 13.5Z" stroke-width="1.2" stroke-linejoin="round"/>
+          </svg>
+          <span>{{ current.is_liked ? t.saved : t.save }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Фразы путешественника (Sayohatchi iboralari): фраза и перевод на выбранной паре языков -->
+  <section class="ttr-box">
+    <div class="ttr-box__top">
+      <h3 class="ttr-box__title">{{ t.phrasesTitle }}</h3>
+      <button v-if="catPhrases.length > PHRASES_SHORT" type="button" class="ttr-link"
+              :aria-expanded="allPhrases ? 'true' : 'false'" @click="allPhrases = !allPhrases">
+        <span>{{ allPhrases ? t.fewerPhrases : t.allPhrases }}</span>
+        <svg class="ttr-link__icon" :class="{ 'ttr-link__icon--up': allPhrases }" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+          <path d="M6 3.33203L10 7.9987L6 12.6654" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+    <p v-if="phrasesState === 'loading'" class="ttr-note">{{ t.loading }}</p>
+    <p v-else-if="phrasesState === 'error'" class="ttr-note">
+      {{ t.phrasesError }}
+      <button type="button" class="ttr-link" @click="loadPhrases">{{ t.retry }}</button>
+    </p>
+    <template v-else-if="categories.length">
+      <div class="ttr-chips">
+        <button v-for="c in categories" :key="c.code" type="button" class="ttr-chip"
+                :class="{ 'ttr-chip--on': c.code === activeCat }" :aria-pressed="c.code === activeCat ? 'true' : 'false'"
+                @click="pickCat(c.code)">{{ catName(c) }}</button>
+      </div>
+      <ul class="ttr-phrases">
+        <li v-for="p in shownPhrases" :key="p.code" class="ttr-phrase">
+          <button v-if="authed" type="button" class="ttr-phrase__texts" @click="usePhrase(p)">
+            <span class="ttr-phrase__src" :lang="src">{{ p.texts[src] }}</span>
+            <span class="ttr-phrase__dst" :lang="dst">{{ p.texts[dst] }}</span>
+          </button>
+          <div v-else class="ttr-phrase__texts">
+            <span class="ttr-phrase__src" :lang="src">{{ p.texts[src] }}</span>
+            <span class="ttr-phrase__dst" :lang="dst">{{ p.texts[dst] }}</span>
+          </div>
+          <button type="button" class="ttr-speak ttr-speak--soft" :class="{ 'ttr-speak--on': speakingKey === p.code }"
+                  :title="speakingKey === p.code ? t.stop : t.listen"
+                  :aria-label="(speakingKey === p.code ? t.stop : t.listen) + ': ' + p.texts[dst]"
+                  @click="speak(p.code, p.texts[dst], dst)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true">
+              <path d="M3.75 7.75H6.25L9.75 4.75V15.25L6.25 12.25H3.75C3.33579 12.25 3 11.9142 3 11.5V8.5C3 8.08579 3.33579 7.75 3.75 7.75Z" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M12.75 7.5C13.4 8.15 13.75 9.05 13.75 10C13.75 10.95 13.4 11.85 12.75 12.5" stroke-width="1.3" stroke-linecap="round"/>
+              <path d="M14.9 5.25C16.15 6.5 16.85 8.2 16.85 10C16.85 11.8 16.15 13.5 14.9 14.75" stroke-width="1.3" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </li>
+      </ul>
+    </template>
+  </section>
+
+  <!-- Недавние и сохранённые переводы (Oxirgi tarjimalar / Saqlanganlar) -->
+  <section v-if="authed" class="ttr-box">
+    <div class="ttr-box__top">
+      <h3 class="ttr-box__title">{{ histTab === 'liked' ? t.savedTitle : t.recentTitle }}</h3>
+      <button type="button" class="ttr-tab" :class="{ 'ttr-tab--on': histTab === 'liked' }"
+              :aria-pressed="histTab === 'liked' ? 'true' : 'false'" @click="setHistTab(histTab === 'liked' ? 'all' : 'liked')">
+        <svg viewBox="0 0 16 16" :fill="histTab === 'liked' ? 'currentColor' : 'none'" stroke="currentColor" aria-hidden="true">
+          <path d="M8 13.5C8 13.5 2 9.9 2 5.9C2 4.19 3.39 2.8 5.1 2.8C6.3 2.8 7.3 3.4 8 4.4C8.7 3.4 9.7 2.8 10.9 2.8C12.61 2.8 14 4.19 14 5.9C14 9.9 8 13.5 8 13.5Z" stroke-width="1.2" stroke-linejoin="round"/>
+        </svg>
+        <span>{{ t.savedTab }}</span>
+      </button>
+    </div>
+    <p v-if="histState === 'error'" class="ttr-note">
+      {{ t.historyError }}
+      <button type="button" class="ttr-link" @click="loadHistory(false)">{{ t.retry }}</button>
+    </p>
+    <p v-else-if="!histItems.length" class="ttr-note">
+      {{ histState === 'loading' ? t.loading : (histTab === 'liked' ? t.emptySaved : t.emptyRecent) }}
+    </p>
+    <ul v-if="histItems.length" class="ttr-history">
+      <li v-for="h in histItems" :key="h.id">
+        <button type="button" class="ttr-item" @click="openItem(h)">
+          <span class="ttr-item__icon" :class="{ 'ttr-item__icon--liked': h.is_liked }">
+            <svg v-if="h.is_liked" viewBox="0 0 16 16" fill="currentColor" stroke="currentColor" aria-hidden="true">
+              <path d="M8 13.5C8 13.5 2 9.9 2 5.9C2 4.19 3.39 2.8 5.1 2.8C6.3 2.8 7.3 3.4 8 4.4C8.7 3.4 9.7 2.8 10.9 2.8C12.61 2.8 14 4.19 14 5.9C14 9.9 8 13.5 8 13.5Z" stroke-width="1.2" stroke-linejoin="round"/>
+            </svg>
+            <svg v-else viewBox="0 0 19 19" fill="none" stroke="currentColor" aria-hidden="true">
+              <circle cx="9.50016" cy="9.4987" r="7.91667" stroke-width="1.1875"/>
+              <path d="M9.5 6.33203V9.4987L11.4792 11.4779" stroke-width="1.1875" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span class="ttr-item__texts">
+            <span class="ttr-item__src" :lang="h.source">{{ h.source_text }}</span>
+            <span class="ttr-item__dst"><span class="ttr-item__pair">{{ pairLabel(h) }}</span> <span :lang="h.target">{{ h.translated_text }}</span></span>
+          </span>
+          <svg class="ttr-item__go" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+            <path d="M6 3.33203L10 7.9987L6 12.6654" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </li>
+    </ul>
+    <button v-if="histMore && histItems.length" type="button" class="ttr-more" :disabled="histState === 'loading'"
+            @click="loadHistory(true)">{{ histState === 'loading' ? t.loading : t.more }}</button>
+  </section>
+</div>

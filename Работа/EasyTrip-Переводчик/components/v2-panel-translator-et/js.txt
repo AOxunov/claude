@@ -1,0 +1,1041 @@
+{
+  // Переводчик для путешественника: текст, голосовой ввод, озвучка, фразы, недавние и сохранённые
+  // переводы. Данные — эндпоинты P01 (v1/ti/translator/*), см. 00-Обзор.md. Перевод, история и
+  // микрофон — после входа; фразы видны всем.
+  props: {
+    // Куда класть запись с микрофона — категория translator_voice файлового хранилища (P01).
+    // Пусто — тот же сайт: <origin>/file/api/v1/upload/category/translator_voice
+    uploadUrl: { type: String, default: '' }
+  },
+
+  data() {
+    // Подписи. uz — кириллица (локаль сайта uz), la — латиница (la и остальные). Буквы вне
+    // Windows-1251 записаны \u-кодами (escape_cp1251.py), иначе при копировании станут «?».
+    const UI = {
+      uz: {
+        from: '\u049aайси тилдан', to: '\u049aайси тилга', swap: 'Тилларни алмаштириш',
+        placeholder: 'Матнни киритинг…', recording: 'Гапиринг…', recognizing: 'Овоз танилмо\u049bда…',
+        clear: 'Тозалаш', mic: 'Овоз билан киритиш', micStop: 'Ёзишни тугатиш',
+        resultPlaceholder: 'Таржима', translating: 'Таржима \u049bилинмо\u049bда…',
+        listen: 'Овозли ў\u049bиш', stop: 'Тўхтатиш', copy: 'Нусха олиш', copied: 'Нусха олинди',
+        save: 'Са\u049bлаш', saved: 'Са\u049bланган',
+        loginTitle: 'Таржима \u049bилиш учун тизимга киринг',
+        loginText: 'Таржималар тарихи ва са\u049bланганлар \u04b3исобингизда туради. \u049aуйидаги иборалардан \u04b3озир \u04b3ам фойдаланишингиз мумкин.',
+        login: 'Кириш',
+        phrasesTitle: 'Саё\u04b3атчи иборалари', allPhrases: 'Барча иборалар', fewerPhrases: 'Йи\u0493иш',
+        phrasesError: 'Ибораларни юклаб бўлмади.',
+        recentTitle: 'Охирги таржималар', savedTitle: 'Са\u049bланган таржималар', savedTab: 'Са\u049bланганлар',
+        emptyRecent: '\u04b2али таржималар йў\u049b.',
+        emptySaved: 'Са\u049bланган таржималар йў\u049b. Таржимани «Са\u049bлаш» тугмаси билан са\u049bланг.',
+        historyError: 'Тарихни юклаб бўлмади.', more: 'Яна кўрсатиш', loading: 'Юкланмо\u049bда…', retry: '\u049aайта уриниш',
+        toastTitle: 'Таржимон',
+        noVoice: 'Браузерингизда бу тил учун овоз йў\u049b',
+        speakFailed: 'Овоз чи\u049bариб бўлмади',
+        copyFailed: 'Нусха олиб бўлмади',
+        micDenied: 'Микрофонга рухсат берилмаган', micNone: 'Микрофон топилмади',
+        FAILED: 'Таржима \u049bилиб бўлмади. Бироздан сўнг \u049bайта уриниб кўринг.',
+        RATE_MINUTE: 'Сўровлар жуда кўп. Бир да\u049bи\u049bа кутинг.',
+        RATE_DAY: 'Бугунги лимит тугади. Эртага давом этинг.',
+        TOO_LONG: 'Матн жуда узун: {n} белгигача.',
+        NETWORK: 'Сервер билан ало\u049bа йў\u049b. Интернетни текширинг.',
+        GENERIC: 'Хатолик юз берди. \u049aайта уриниб кўринг.',
+        UPLOAD: 'Ёзувни юбориб бўлмади. \u049aайта уриниб кўринг.',
+        STT_EMPTY: 'Нут\u049b эшитилмади. Яна бир бор гапиринг.',
+        STT_FAILED: 'Овозни таниб бўлмади. \u049aайта уриниб кўринг.',
+        STT_BUSY: 'Овозли киритиш бугун банд. Матнни ёзиб киритинг.',
+        STT_TOO_BIG: 'Ёзув жуда узун. \u049aис\u049bаро\u049b гапиринг.',
+        STT_OFF: 'Овозли киритиш \u04b3озир ўчирилган.',
+        LIKED_LIMIT: 'Са\u049bланганлар сони чегарада: {n}. Аввал бирортасини ўчиринг.'
+      },
+      la: {
+        from: 'Qaysi tildan', to: 'Qaysi tilga', swap: 'Tillarni almashtirish',
+        placeholder: 'Matnni kiriting…', recording: 'Gapiring…', recognizing: 'Ovoz tanilmoqda…',
+        clear: 'Tozalash', mic: 'Ovoz bilan kiritish', micStop: 'Yozishni tugatish',
+        resultPlaceholder: 'Tarjima', translating: 'Tarjima qilinmoqda…',
+        listen: 'Ovozli o‘qish', stop: 'To‘xtatish', copy: 'Nusxa olish', copied: 'Nusxa olindi',
+        save: 'Saqlash', saved: 'Saqlangan',
+        loginTitle: 'Tarjima qilish uchun tizimga kiring',
+        loginText: 'Tarjimalar tarixi va saqlanganlar hisobingizda turadi. Quyidagi iboralardan hozir ham foydalanishingiz mumkin.',
+        login: 'Kirish',
+        phrasesTitle: 'Sayohatchi iboralari', allPhrases: 'Barcha iboralar', fewerPhrases: 'Yig‘ish',
+        phrasesError: 'Iboralarni yuklab bo‘lmadi.',
+        recentTitle: 'Oxirgi tarjimalar', savedTitle: 'Saqlangan tarjimalar', savedTab: 'Saqlanganlar',
+        emptyRecent: 'Hali tarjimalar yo‘q.',
+        emptySaved: 'Saqlangan tarjimalar yo‘q. Tarjimani «Saqlash» tugmasi bilan saqlang.',
+        historyError: 'Tarixni yuklab bo‘lmadi.', more: 'Yana ko‘rsatish', loading: 'Yuklanmoqda…', retry: 'Qayta urinish',
+        toastTitle: 'Tarjimon',
+        noVoice: 'Brauzeringizda bu til uchun ovoz yo‘q',
+        speakFailed: 'Ovoz chiqarib bo‘lmadi',
+        copyFailed: 'Nusxa olib bo‘lmadi',
+        micDenied: 'Mikrofonga ruxsat berilmagan', micNone: 'Mikrofon topilmadi',
+        FAILED: 'Tarjima qilib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.',
+        RATE_MINUTE: 'So‘rovlar juda ko‘p. Bir daqiqa kuting.',
+        RATE_DAY: 'Bugungi limit tugadi. Ertaga davom eting.',
+        TOO_LONG: 'Matn juda uzun: {n} belgigacha.',
+        NETWORK: 'Server bilan aloqa yo‘q. Internetni tekshiring.',
+        GENERIC: 'Xatolik yuz berdi. Qayta urinib ko‘ring.',
+        UPLOAD: 'Yozuvni yuborib bo‘lmadi. Qayta urinib ko‘ring.',
+        STT_EMPTY: 'Nutq eshitilmadi. Yana bir bor gapiring.',
+        STT_FAILED: 'Ovozni tanib bo‘lmadi. Qayta urinib ko‘ring.',
+        STT_BUSY: 'Ovozli kiritish bugun band. Matnni yozib kiriting.',
+        STT_TOO_BIG: 'Yozuv juda uzun. Qisqaroq gapiring.',
+        STT_OFF: 'Ovozli kiritish hozir o‘chirilgan.',
+        LIKED_LIMIT: 'Saqlanganlar soni chegarada: {n}. Avval birortasini o‘chiring.'
+      },
+      ru: {
+        from: 'С какого языка', to: 'На какой язык', swap: 'Поменять языки',
+        placeholder: 'Введите текст…', recording: 'Говорите…', recognizing: 'Распознаю речь…',
+        clear: 'Очистить', mic: 'Голосовой ввод', micStop: 'Закончить запись',
+        resultPlaceholder: 'Перевод', translating: 'Перевожу…',
+        listen: 'Прослушать', stop: 'Остановить', copy: 'Копировать', copied: 'Скопировано',
+        save: 'Сохранить', saved: 'Сохранено',
+        loginTitle: 'Войдите, чтобы переводить',
+        loginText: 'История и сохранённые переводы хранятся в вашем аккаунте. Фразами ниже можно пользоваться и без входа.',
+        login: 'Войти',
+        phrasesTitle: 'Фразы путешественника', allPhrases: 'Все фразы', fewerPhrases: 'Свернуть',
+        phrasesError: 'Не удалось загрузить фразы.',
+        recentTitle: 'Последние переводы', savedTitle: 'Сохранённые переводы', savedTab: 'Сохранённые',
+        emptyRecent: 'Переводов пока нет.',
+        emptySaved: 'Сохранённых переводов нет. Сохраните перевод кнопкой «Сохранить».',
+        historyError: 'Не удалось загрузить историю.', more: 'Показать ещё', loading: 'Загрузка…', retry: 'Повторить',
+        toastTitle: 'Переводчик',
+        noVoice: 'В браузере нет голоса для этого языка',
+        speakFailed: 'Не удалось воспроизвести озвучку',
+        copyFailed: 'Не удалось скопировать',
+        micDenied: 'Нет доступа к микрофону', micNone: 'Микрофон не найден',
+        FAILED: 'Не удалось перевести. Попробуйте чуть позже.',
+        RATE_MINUTE: 'Слишком много запросов. Подождите минуту.',
+        RATE_DAY: 'Дневной лимит исчерпан. Продолжите завтра.',
+        TOO_LONG: 'Слишком длинный текст: до {n} символов.',
+        NETWORK: 'Нет связи с сервером. Проверьте интернет.',
+        GENERIC: 'Что-то пошло не так. Попробуйте ещё раз.',
+        UPLOAD: 'Не удалось отправить запись. Попробуйте ещё раз.',
+        STT_EMPTY: 'Речь не услышана. Скажите ещё раз.',
+        STT_FAILED: 'Не удалось распознать речь. Попробуйте ещё раз.',
+        STT_BUSY: 'Голосовой ввод сегодня перегружен. Введите текст.',
+        STT_TOO_BIG: 'Запись слишком длинная. Говорите короче.',
+        STT_OFF: 'Голосовой ввод сейчас выключен.',
+        LIKED_LIMIT: 'Сохранено максимум: {n}. Сначала уберите какой-нибудь.'
+      },
+      en: {
+        from: 'Translate from', to: 'Translate to', swap: 'Swap languages',
+        placeholder: 'Enter text…', recording: 'Speak now…', recognizing: 'Recognizing speech…',
+        clear: 'Clear', mic: 'Voice input', micStop: 'Stop recording',
+        resultPlaceholder: 'Translation', translating: 'Translating…',
+        listen: 'Listen', stop: 'Stop', copy: 'Copy', copied: 'Copied',
+        save: 'Save', saved: 'Saved',
+        loginTitle: 'Sign in to translate',
+        loginText: 'Your history and saved translations are kept in your account. The phrases below work without signing in.',
+        login: 'Sign in',
+        phrasesTitle: 'Traveler phrases', allPhrases: 'All phrases', fewerPhrases: 'Show less',
+        phrasesError: 'Could not load the phrases.',
+        recentTitle: 'Recent translations', savedTitle: 'Saved translations', savedTab: 'Saved',
+        emptyRecent: 'No translations yet.',
+        emptySaved: 'No saved translations yet. Use the Save button to keep one.',
+        historyError: 'Could not load the history.', more: 'Show more', loading: 'Loading…', retry: 'Retry',
+        toastTitle: 'Translator',
+        noVoice: 'Your browser has no voice for this language',
+        speakFailed: 'Could not play the audio',
+        copyFailed: 'Could not copy',
+        micDenied: 'Microphone access is blocked', micNone: 'No microphone found',
+        FAILED: 'Could not translate. Please try again a bit later.',
+        RATE_MINUTE: 'Too many requests. Please wait a minute.',
+        RATE_DAY: 'Today’s limit is reached. Please continue tomorrow.',
+        TOO_LONG: 'The text is too long: up to {n} characters.',
+        NETWORK: 'No connection to the server. Check your internet.',
+        GENERIC: 'Something went wrong. Please try again.',
+        UPLOAD: 'Could not upload the recording. Please try again.',
+        STT_EMPTY: 'No speech heard. Please try again.',
+        STT_FAILED: 'Could not recognize the speech. Please try again.',
+        STT_BUSY: 'Voice input is busy today. Please type instead.',
+        STT_TOO_BIG: 'The recording is too long. Please keep it shorter.',
+        STT_OFF: 'Voice input is turned off right now.',
+        LIKED_LIMIT: 'You have saved the maximum of {n}. Remove one first.'
+      }
+    };
+
+    let site = 'uz';
+    try {
+      site = localStorage.getItem('platon_locale') || 'uz';
+    } catch (e) { /* приватный режим — остаёмся на умолчании */ }
+    if (!UI[site]) site = 'la';                 // qq (каракалпакский) и прочие — латиницей
+
+    let canRecord = false;
+    try {
+      canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+    } catch (e) { /* нет navigator — нет и микрофона */ }
+
+    const pair = this.readPair(site);
+    return {
+      UI: Object.freeze(UI),
+      // Языки — самоназваниями: путешественник узнаёт свой язык при любой локали сайта
+      LANG_NAMES: Object.freeze({ uz: 'O‘zbekcha', ru: 'Русский', en: 'English' }),
+      BCP47: Object.freeze({ uz: 'uz-UZ', ru: 'ru-RU', en: 'en-US' }),
+      // Коды отказа API, у которых есть своя подпись; остальные — GENERIC
+      REASONS: Object.freeze(['FAILED', 'RATE_MINUTE', 'RATE_DAY', 'TOO_LONG', 'NETWORK', 'GENERIC', 'UPLOAD',
+        'STT_EMPTY', 'STT_FAILED', 'STT_BUSY', 'STT_TOO_BIG', 'STT_OFF', 'LIKED_LIMIT']),
+      langs: Object.freeze(['uz', 'ru', 'en']),
+      PHRASES_SHORT: 4,                 // столько фраз раздела видно до «Барча иборалар»
+      HISTORY_PAGE: 5,
+      DEBOUNCE_MS: 1000,                // перевод — через секунду после того, как перестали печатать
+      REC_MAX_S: 30,                    // запись с микрофона, секунд
+
+      site: site,
+      authed: this.hasToken(),
+      canRecord: canRecord,
+      src: pair[0],
+      dst: pair[1],
+
+      text: '',
+      result: '',
+      current: null,                    // строка истории под результатом: id и is_liked для «Са\u049bлаш»
+      error: '',
+      busy: false,
+      copied: false,
+      likeBusy: false,
+
+      maxLen: 500,                      // из phrases: настройки сервера
+      voiceMaxBytes: 1048576,
+      sttOn: false,
+      ttsOn: false,
+
+      categories: [],                   // замороженный список из phrases
+      activeCat: '',
+      allPhrases: false,
+      phrasesState: 'loading',          // loading | error | empty | ''
+
+      histTab: 'all',                   // all | liked
+      histItems: [],
+      histMore: false,
+      histState: '',                    // loading | error | ''
+
+      micState: '',                     // '' | ask (ждём разрешения) | rec | busy (отправка и распознавание)
+      recSeconds: 0,
+      speakingKey: ''                   // что сейчас звучит: 'result' или код фразы
+    };
+  },
+
+  computed: {
+    t() {
+      return this.UI[this.site];
+    },
+
+    uiLang() {
+      if (this.site === 'uz') return 'uz-Cyrl';
+      if (this.site === 'la') return 'uz-Latn';
+      return this.site;
+    },
+
+    srcModel: {
+      get() { return this.src; },
+      set(v) { this.setSrc(v); }
+    },
+
+    dstModel: {
+      get() { return this.dst; },
+      set(v) { this.setDst(v); }
+    },
+
+    micOn() {
+      return this.authed && this.sttOn && this.canRecord;
+    },
+
+    recClock() {
+      const s = this.recSeconds;
+      return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+    },
+
+    placeholder() {
+      if (this.micState === 'rec') return this.t.recording;
+      if (this.micState === 'busy') return this.t.recognizing;
+      return this.t.placeholder;
+    },
+
+    catPhrases() {
+      const src = this.src;
+      const dst = this.dst;
+      for (let i = 0; i < this.categories.length; i++) {
+        const c = this.categories[i];
+        if (c.code === this.activeCat) {
+          return c.phrases.filter(function (p) { return p.texts && p.texts[src] && p.texts[dst]; });
+        }
+      }
+      return [];
+    },
+
+    shownPhrases() {
+      return this.allPhrases ? this.catPhrases : this.catPhrases.slice(0, this.PHRASES_SHORT);
+    },
+
+    // Вход — на страницу платформы, назад — сюда же (как делает сама платформа при выходе)
+    loginHref() {
+      let next = '';
+      try {
+        next = (this.$route && this.$route.fullPath) || (window.location.pathname + window.location.search);
+      } catch (e) { /* нет адреса — без возврата */ }
+      return '/auth/login' + (next ? '?next=' + encodeURIComponent(next) : '');
+    },
+
+    uploadTarget() {
+      return this.uploadUrl || (window.location.origin + '/file/api/v1/upload/category/translator_voice');
+    }
+  },
+
+  watch: {
+    text() {
+      this.schedule();
+    }
+  },
+
+  created() {
+    // Служебное, не реактивное: номера запросов, таймеры, запись, звук
+    this._seq = 0;                      // номер последнего запроса перевода: старые ответы не показываем
+    this._histSeq = 0;
+    this._lastKey = '';                 // языки|текст последнего отправленного перевода
+    this._debounceTimer = null;
+    this._copiedTimer = null;
+    this._recTimer = null;
+    this._recTicker = null;
+    this._recorder = null;
+    this._stream = null;
+    this._chunks = [];
+    this._audio = null;
+    this._utterance = null;             // ссылка нужна: без неё Chrome обрывает долгую речь
+    this._voices = [];
+    this._ttsCache = new Map();
+    this._objectUrls = [];
+    this._ttsBroken = false;            // серверной озвучки нет (404) — до конца визита не зовём
+    this._gone = false;
+  },
+
+  mounted() {
+    this.loadPhrases();
+    if (this.authed) this.loadHistory(false);
+    const ss = window.speechSynthesis;
+    if (ss) {
+      this.onVoices();
+      if (ss.addEventListener) ss.addEventListener('voiceschanged', this.onVoices);
+    }
+  },
+
+  beforeDestroy() {
+    this._gone = true;
+    clearTimeout(this._debounceTimer);
+    clearTimeout(this._copiedTimer);
+    const rec = this._recorder;
+    if (rec) {
+      rec.ondataavailable = null;
+      rec.onstop = null;
+      if (rec.state !== 'inactive') {
+        try { rec.stop(); } catch (e) { /* уже остановлен */ }
+      }
+    }
+    this.releaseMic();
+    this.stopSpeaking();
+    const ss = window.speechSynthesis;
+    if (ss && ss.removeEventListener) ss.removeEventListener('voiceschanged', this.onVoices);
+    this._objectUrls.forEach(function (u) { URL.revokeObjectURL(u); });
+    this._objectUrls = [];
+    this._ttsCache.clear();
+  },
+
+  methods: {
+
+    // ---------- языки ----------
+    // Пара языков запоминается; без неё — от локали сайта. Вызывается из data().
+    readPair(site) {
+      const langs = ['uz', 'ru', 'en'];
+      try {
+        const v = String(localStorage.getItem('et_translator_pair') || '').split('|');
+        if (v.length === 2 && v[0] !== v[1] && langs.indexOf(v[0]) >= 0 && langs.indexOf(v[1]) >= 0) return v;
+      } catch (e) { /* приватный режим */ }
+      if (site === 'ru') return ['ru', 'uz'];
+      if (site === 'en') return ['en', 'uz'];
+      return ['uz', 'en'];
+    },
+
+    savePair() {
+      try {
+        localStorage.setItem('et_translator_pair', this.src + '|' + this.dst);
+      } catch (e) { /* приватный режим */ }
+    },
+
+    hasToken() {
+      try {
+        return !!localStorage.getItem('auth_token');
+      } catch (e) {
+        return false;
+      }
+    },
+
+    langName(l) {
+      return this.LANG_NAMES[l] || l;
+    },
+
+    // Выбрали в одном списке язык другого — меняем местами, как привычно по другим переводчикам
+    setSrc(l) {
+      if (l === this.src) return;
+      if (l === this.dst) { this.swap(); return; }
+      this.src = l;
+      this.langChanged();
+    },
+
+    setDst(l) {
+      if (l === this.dst) return;
+      if (l === this.src) { this.swap(); return; }
+      this.dst = l;
+      this.langChanged();
+    },
+
+    langChanged() {
+      this.savePair();
+      this.stopSpeaking();
+      if (this.text.trim()) this.translateNow();
+    },
+
+    // Перевод становится исходным текстом и переводится обратно
+    swap() {
+      const s = this.src;
+      this.src = this.dst;
+      this.dst = s;
+      this.savePair();
+      this.stopSpeaking();
+      const back = this.result;
+      if (back) {
+        this.result = '';
+        this.current = null;
+        this.error = '';
+        this.text = back;
+      }
+      if (this.text.trim()) this.translateNow();
+    },
+
+    pairLabel(h) {
+      return String(h.source || '').toUpperCase() + ' › ' + String(h.target || '').toUpperCase();
+    },
+
+    // ---------- перевод ----------
+    keyOf(src, dst, text) {
+      return src + '|' + dst + '|' + text;
+    },
+
+    schedule() {
+      clearTimeout(this._debounceTimer);
+      if (!this.text.trim()) { this.resetResult(); return; }
+      this._debounceTimer = setTimeout(this.translateNow, this.DEBOUNCE_MS);
+    },
+
+    resetResult() {
+      this._seq++;
+      this._lastKey = '';
+      this.busy = false;
+      this.result = '';
+      this.current = null;
+      this.error = '';
+      this.stopSpeaking();
+    },
+
+    // Enter — перевести сразу, Shift+Enter — новая строка. 229 — ввод через IME, его не трогаем.
+    onEnter(e) {
+      if (e.shiftKey || e.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      this.translateNow();
+    },
+
+    translateNow() {
+      clearTimeout(this._debounceTimer);
+      const q = this.text.trim();
+      if (!q || !this.authed) return;
+      const key = this.keyOf(this.src, this.dst, q);
+      if (key === this._lastKey) return;          // это уже переведено или переводится
+      this._lastKey = key;
+      const seq = ++this._seq;
+      this.busy = true;
+      this.error = '';
+      this.apiPost('translate', { text: q, source: this.src, target: this.dst })
+        .then(d => {
+          if (seq !== this._seq) return;          // пока ждали, текст или языки сменились
+          this.busy = false;
+          if (d.reason) {
+            this._lastKey = '';
+            this.failWith(d.reason, d);
+            return;
+          }
+          this.result = d.translated_text || '';
+          this.current = this.plainItem(d);
+          this.rememberItem(d);
+        })
+        .catch(e => {
+          if (seq !== this._seq) return;
+          this.busy = false;
+          this._lastKey = '';
+          this.failWith(this.errorReason(e));
+        });
+    },
+
+    failWith(reason, d) {
+      if (reason === 'NO_USER') { this.authed = false; return; }
+      if (reason === 'EMPTY') { this.resetResult(); return; }
+      this.result = '';
+      this.current = null;
+      this.error = this.reasonText(reason, d);
+    },
+
+    reasonText(reason, d) {
+      const t = this.t;
+      if (reason === 'TOO_LONG') return this.fmt(t.TOO_LONG, this.maxLen);
+      if (reason === 'LIKED_LIMIT') return this.fmt(t.LIKED_LIMIT, (d && d.limit) || '');
+      return t[this.REASONS.indexOf(reason) >= 0 ? reason : 'GENERIC'];
+    },
+
+    // Ошибка запроса \u2192 код отказа. 401 — вход истёк: показываем приглашение войти.
+    errorReason(e) {
+      const st = e && e.response ? e.response.status : 0;
+      if (st === 401) { this.authed = false; return 'NO_USER'; }
+      if (!st) return 'NETWORK';
+      if (st === 429) return 'RATE_MINUTE';
+      return 'GENERIC';
+    },
+
+    fmt(s, n) {
+      return String(s).replace('{n}', n);
+    },
+
+    plainItem(d) {
+      return {
+        id: d.id, source: d.source, target: d.target, source_text: d.source_text,
+        translated_text: d.translated_text, provider: d.provider, is_liked: d.is_liked === true
+      };
+    },
+
+    // Свежий перевод — наверх «Охирги таржималар» без перезапроса списка
+    rememberItem(d) {
+      if (!d || !d.id) return;
+      if (this.histTab !== 'all') { this.syncItem(d); return; }
+      const list = this.histItems.filter(function (h) { return h.id !== d.id; });
+      if (list.length === this.histItems.length && list.length >= this.HISTORY_PAGE) {
+        list.pop();
+        this.histMore = true;
+      }
+      list.unshift(this.plainItem(d));
+      this.histItems = list;
+    },
+
+    syncItem(d) {
+      this.histItems.forEach(function (h) {
+        if (h.id === d.id) {
+          h.translated_text = d.translated_text;
+          h.is_liked = d.is_liked === true;
+        }
+      });
+    },
+
+    // Фраза или строка истории — сразу в поля, без запроса перевода
+    showReady(src, dst, text, result, item) {
+      clearTimeout(this._debounceTimer);
+      this._seq++;
+      this.busy = false;
+      this.error = '';
+      this.stopSpeaking();
+      if (src !== this.src || dst !== this.dst) {
+        this.src = src;
+        this.dst = dst;
+        this.savePair();
+      }
+      this._lastKey = this.keyOf(src, dst, String(text).trim());
+      this.text = text;
+      this.result = result;
+      this.current = item;
+      // Пара языков могла смениться — показываем её вместе с полями (снизу страницы — подкрутка вверх)
+      const el = this.$refs.langs;
+      if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+    },
+
+    usePhrase(p) {
+      this.showReady(this.src, this.dst, p.texts[this.src], p.texts[this.dst], null);
+    },
+
+    openItem(h) {
+      this.showReady(h.source, h.target, h.source_text, h.translated_text, this.plainItem(h));
+    },
+
+    clearAll() {
+      clearTimeout(this._debounceTimer);
+      this.text = '';
+      this.resetResult();
+      this.$nextTick(() => {
+        if (this.$refs.input) this.$refs.input.focus();
+      });
+    },
+
+    // ---------- копирование ----------
+    copy() {
+      const text = this.result;
+      if (!text) return;
+      const done = () => {
+        this.copied = true;
+        clearTimeout(this._copiedTimer);
+        this._copiedTimer = setTimeout(() => { this.copied = false; }, 2000);
+      };
+      // Без https и в старых браузерах clipboard нет — копируем через скрытое поле
+      const fallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-1000px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        document.body.removeChild(ta);
+        if (ok) done();
+        else this.toast(this.t.copyFailed);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else {
+        fallback();
+      }
+    },
+
+    // ---------- «Са\u049bлаш» ----------
+    toggleLike(item) {
+      if (!item || !item.id || this.likeBusy) return;
+      this.likeBusy = true;
+      this.apiPost('like', { id: item.id, liked: !item.is_liked })
+        .then(d => {
+          this.likeBusy = false;
+          if (d.reason) {
+            if (d.reason === 'NO_USER') this.authed = false;
+            else this.toast(this.reasonText(d.reason === 'LIKED_LIMIT' ? 'LIKED_LIMIT' : 'GENERIC', d));
+            return;
+          }
+          this.applyLike(d.id, d.is_liked === true);
+        })
+        .catch(e => {
+          this.likeBusy = false;
+          const r = this.errorReason(e);
+          if (r !== 'NO_USER') this.toast(this.reasonText(r));
+        });
+    },
+
+    applyLike(id, liked) {
+      if (this.current && this.current.id === id) this.current.is_liked = liked;
+      if (this.histTab === 'liked') {
+        if (liked) this.loadHistory(false);       // порядок — по времени сохранения, его знает сервер
+        else this.histItems = this.histItems.filter(function (h) { return h.id !== id; });
+        return;
+      }
+      this.histItems.forEach(function (h) {
+        if (h.id === id) h.is_liked = liked;
+      });
+    },
+
+    // ---------- история ----------
+    setHistTab(tab) {
+      if (tab === this.histTab) return;
+      this.histTab = tab;
+      this.histItems = [];
+      this.histMore = false;
+      this.loadHistory(false);
+    },
+
+    loadHistory(more) {
+      if (!this.authed) return;
+      if (more && this.histState === 'loading') return;
+      const seq = ++this._histSeq;
+      this.histState = 'loading';
+      const query = { limit: this.HISTORY_PAGE, offset: more ? this.histItems.length : 0 };
+      if (this.histTab === 'liked') query.liked = 'true';
+      this.apiGet('history', query)
+        .then(d => {
+          if (seq !== this._histSeq) return;
+          if (d.reason) {
+            if (d.reason === 'NO_USER') this.authed = false;
+            this.histState = 'error';
+            return;
+          }
+          const items = d.items || [];
+          if (more) {
+            // между страницами могли добавиться свежие переводы — без повторов
+            const have = this.histItems;
+            this.histItems = have.concat(items.filter(function (x) {
+              return !have.some(function (h) { return h.id === x.id; });
+            }));
+          } else {
+            this.histItems = items;
+          }
+          this.histMore = d.has_more === true;
+          this.histState = '';
+        })
+        .catch(e => {
+          if (seq !== this._histSeq) return;
+          this.errorReason(e);
+          this.histState = 'error';
+        });
+    },
+
+    // ---------- фразы ----------
+    loadPhrases() {
+      this.phrasesState = 'loading';
+      this.apiGet('phrases')
+        .then(d => {
+          const cats = (d.categories || []).filter(function (c) { return c && c.code && c.phrases && c.phrases.length; });
+          this.categories = Object.freeze(cats);
+          if (d.max_text_length > 0) this.maxLen = d.max_text_length;
+          if (d.voice_max_bytes > 0) this.voiceMaxBytes = d.voice_max_bytes;
+          this.sttOn = d.stt === true;
+          this.ttsOn = d.tts === true;
+          if (!cats.some(c => c.code === this.activeCat)) this.activeCat = cats.length ? cats[0].code : '';
+          this.phrasesState = cats.length ? '' : 'empty';
+        })
+        .catch(() => {
+          this.phrasesState = 'error';
+        });
+    },
+
+    pickCat(code) {
+      if (code === this.activeCat) return;
+      this.activeCat = code;
+      this.allPhrases = false;
+    },
+
+    catName(c) {
+      const n = c.names || {};
+      return n[this.site] || n.la || n.en || c.code;
+    },
+
+    // ---------- API ----------
+    apiUrl(name, query) {
+      const c = this.$const || {};
+      const base = String(c.API_ENDPOINT || '').replace(/\/+$/, '');
+      let url = (base ? base + '/' : '') + 'v1/ti/translator/' + name;
+      if (query) {
+        const parts = Object.keys(query).map(function (k) {
+          return encodeURIComponent(k) + '=' + encodeURIComponent(query[k]);
+        });
+        if (parts.length) url += '?' + parts.join('&');
+      }
+      return url;
+    },
+
+    apiGet(name, query) {
+      return this.$api.get(this.apiUrl(name, query)).then(this.unwrap);
+    },
+
+    apiPost(name, body) {
+      return this.$api.post(this.apiUrl(name), body).then(this.unwrap);
+    },
+
+    // Платформа отдаёт тело стадии _body в response.data.data
+    unwrap(r) {
+      const d = r && r.data ? r.data.data : null;
+      if (!d || typeof d !== 'object') {
+        const err = new Error('empty response');
+        err.response = { status: 500 };
+        throw err;
+      }
+      return d;
+    },
+
+    toast(msg, variant) {
+      if (!msg) return;
+      if (this.$bvToast && this.$bvToast.toast) {
+        this.$bvToast.toast(msg, {
+          title: this.t.toastTitle,
+          variant: variant || 'danger',
+          solid: true,
+          toaster: 'b-toaster-top-right',
+          autoHideDelay: 4000
+        });
+      } else if (window.console) {
+        console.warn('v2-panel-translator-et:', msg);
+      }
+    },
+
+    // ---------- микрофон ----------
+    // Запись — в файловое хранилище (категория translator_voice), id — в stt. rs-voice забирает
+    // файл по открытой ссылке и распознаёт; сервер после этого скрывает запись.
+    toggleMic() {
+      if (this.micState === 'rec') { this.stopRec(); return; }
+      if (this.micState) return;
+      this.startRec();
+    },
+
+    startRec() {
+      this.stopSpeaking();
+      this.micState = 'ask';
+      let p;
+      try {
+        p = navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (e) {
+        p = Promise.reject(e);
+      }
+      p.then(stream => {
+        if (this._gone || this.micState !== 'ask') {
+          stream.getTracks().forEach(function (tr) { tr.stop(); });
+          return;
+        }
+        this._stream = stream;
+        // 32 кбит/с хватает речи; по умолчанию Chrome пишет ~128 — вчетверо больше грузить с телефона
+        const recOpts = { audioBitsPerSecond: 32000 };
+        const mime = this.pickMime();
+        if (mime) recOpts.mimeType = mime;
+        let rec;
+        try {
+          rec = new MediaRecorder(stream, recOpts);
+        } catch (e) {
+          rec = new MediaRecorder(stream);
+        }
+        this._recorder = rec;
+        this._chunks = [];
+        rec.ondataavailable = ev => {
+          if (ev.data && ev.data.size) this._chunks.push(ev.data);
+        };
+        rec.onstop = () => this.onRecStop(rec);
+        rec.start();
+        this.recSeconds = 0;
+        this.micState = 'rec';
+        this._recTicker = setInterval(() => { this.recSeconds += 1; }, 1000);
+        this._recTimer = setTimeout(this.stopRec, this.REC_MAX_S * 1000);
+      }).catch(err => {
+        this.releaseMic();
+        this.micState = '';
+        const name = err && err.name;
+        this.toast(name === 'NotAllowedError' || name === 'SecurityError' ? this.t.micDenied : this.t.micNone);
+      });
+    },
+
+    stopRec() {
+      clearTimeout(this._recTimer);
+      clearInterval(this._recTicker);
+      const rec = this._recorder;
+      if (rec && rec.state !== 'inactive') {
+        try {
+          rec.stop();                             // дальше — onRecStop
+        } catch (e) {
+          this.releaseMic();
+          this.micState = '';
+        }
+      }
+    },
+
+    onRecStop(rec) {
+      const type = (rec && rec.mimeType) || (this._chunks.length && this._chunks[0].type) || 'audio/webm';
+      const blob = new Blob(this._chunks, { type: type });
+      this._chunks = [];
+      this.releaseMic();
+      if (this._gone) return;
+      if (!blob.size) { this.micState = ''; this.toast(this.t.STT_EMPTY); return; }
+      if (blob.size > this.voiceMaxBytes) { this.micState = ''; this.toast(this.t.STT_TOO_BIG); return; }
+      this.micState = 'busy';
+      this.recognize(blob, type);
+    },
+
+    releaseMic() {
+      clearTimeout(this._recTimer);
+      clearInterval(this._recTicker);
+      if (this._stream) {
+        this._stream.getTracks().forEach(function (tr) { tr.stop(); });
+        this._stream = null;
+      }
+      this._recorder = null;
+    },
+
+    // Форматы, которые rs-voice принимает: webm/opus (Chrome, Firefox), ogg, mp4 (Safari)
+    pickMime() {
+      if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+      const list = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+      for (let i = 0; i < list.length; i++) {
+        if (MediaRecorder.isTypeSupported(list[i])) return list[i];
+      }
+      return '';
+    },
+
+    recognize(blob, type) {
+      let ext = 'webm';
+      if (type.indexOf('mp4') >= 0 || type.indexOf('aac') >= 0) ext = 'm4a';
+      else if (type.indexOf('ogg') >= 0) ext = 'ogg';
+      else if (type.indexOf('wav') >= 0) ext = 'wav';
+      const form = new FormData();
+      form.append('file', blob, 'voice.' + ext);
+      let stage = 'UPLOAD';
+      this.$api.post(this.uploadTarget, form)
+        .then(r => {
+          const id = r && r.data ? r.data.id : null;
+          if (!id) {
+            const err = new Error('no file id');
+            err.response = { status: 500 };
+            throw err;
+          }
+          stage = 'STT_FAILED';
+          return this.apiPost('stt', { file_id: id, lang: this.src });
+        })
+        .then(d => {
+          if (this._gone) return;
+          this.micState = '';
+          if (d.reason) {
+            if (d.reason === 'NO_USER') { this.authed = false; return; }
+            this.toast(this.reasonText(d.reason === 'STT_FILE' ? 'UPLOAD' : d.reason, d));
+            return;
+          }
+          const text = String(d.text || '').slice(0, this.maxLen);
+          if (!text.trim()) { this.toast(this.t.STT_EMPTY); return; }
+          this.text = text;
+          this.translateNow();
+        })
+        .catch(e => {
+          if (this._gone) return;
+          this.micState = '';
+          const r = this.errorReason(e);
+          if (r !== 'NO_USER') this.toast(this.reasonText(r === 'NETWORK' ? 'NETWORK' : stage));
+        });
+    },
+
+    // ---------- озвучка ----------
+    // Сервер (rs-voice, когда tts в phrases — true), иначе голос браузера. Повторное нажатие — стоп.
+    speak(key, text, lang) {
+      if (this.speakingKey === key) { this.stopSpeaking(); return; }
+      this.stopSpeaking();
+      if (!text) return;
+      this.speakingKey = key;
+      if (this.ttsOn && this.authed && !this._ttsBroken) this.speakServer(key, text, lang);
+      else this.speakBrowser(key, text, lang);
+    },
+
+    stopSpeaking() {
+      const a = this._audio;
+      this._audio = null;
+      if (a) {
+        a.onended = null;
+        a.onerror = null;
+        try { a.pause(); } catch (e) { /* уже остановлен */ }
+      }
+      if (this._utterance && window.speechSynthesis) {
+        this._utterance = null;
+        try { window.speechSynthesis.cancel(); } catch (e) { /* нечего останавливать */ }
+      }
+      this.speakingKey = '';
+    },
+
+    // Ответ v1/ti/translator/tts: {audio_url} или {audio_base64, mime}. Звук кэшируется на визит.
+    speakServer(key, text, lang) {
+      const ck = lang + '|' + text;
+      const hit = this._ttsCache.get(ck);
+      if (hit) { this.playUrl(key, hit, text, lang); return; }
+      this.apiPost('tts', { text: text, lang: lang })
+        .then(d => {
+          let url = '';
+          if (!d.reason) {
+            if (d.audio_url && /^https?:\/\//i.test(String(d.audio_url))) url = String(d.audio_url);
+            else if (d.audio_base64) url = this.base64Url(d.audio_base64, d.mime || 'audio/mpeg');
+          }
+          if (url) this._ttsCache.set(ck, url);
+          if (this.speakingKey !== key) return;
+          if (url) this.playUrl(key, url, text, lang);
+          else this.speakBrowser(key, text, lang);
+        })
+        .catch(e => {
+          const st = e && e.response ? e.response.status : 0;
+          if (st === 404 || st === 405) this._ttsBroken = true;
+          if (this.speakingKey === key) this.speakBrowser(key, text, lang);
+        });
+    },
+
+    base64Url(b64, mime) {
+      try {
+        const bin = atob(String(b64));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+        this._objectUrls.push(url);
+        return url;
+      } catch (e) {
+        return '';
+      }
+    },
+
+    playUrl(key, url, text, lang) {
+      const a = new Audio(url);
+      this._audio = a;
+      const fail = () => {
+        if (this._audio !== a) return;
+        this._audio = null;
+        this.speakBrowser(key, text, lang);
+      };
+      a.onended = () => {
+        if (this._audio !== a) return;
+        this._audio = null;
+        if (this.speakingKey === key) this.speakingKey = '';
+      };
+      a.onerror = fail;
+      const p = a.play();
+      if (p && p.catch) p.catch(fail);
+    },
+
+    speakBrowser(key, text, lang) {
+      const ss = window.speechSynthesis;
+      if (!ss || typeof window.SpeechSynthesisUtterance !== 'function') { this.noVoice(key); return; }
+      let voices = this._voices;
+      if (!voices.length) {
+        try { voices = ss.getVoices() || []; } catch (e) { voices = []; }
+        this._voices = voices;
+      }
+      // Голоса нет — молчим и говорим об этом: чужой голос читает узбекский неразборчиво
+      const voice = this.pickVoice(voices, lang);
+      if (!voice && voices.length) { this.noVoice(key); return; }
+      const u = new window.SpeechSynthesisUtterance(text);
+      u.lang = this.BCP47[lang] || lang;
+      if (voice) u.voice = voice;
+      // Закончилось, не начавшись, или ошибка синтеза — браузер не прочитал (так бывает без звукового
+      // устройства или голосового движка). canceled / interrupted — это мы сами остановили.
+      let started = false;
+      u.onstart = () => { started = true; };
+      const end = ev => {
+        if (this._utterance !== u) return;
+        this._utterance = null;
+        if (this.speakingKey === key) this.speakingKey = '';
+        const err = ev && ev.error;
+        if (err === 'canceled' || err === 'interrupted') return;
+        if (err === 'language-unavailable' || err === 'voice-unavailable') this.toast(this.t.noVoice, 'warning');
+        else if (err || !started) this.toast(this.t.speakFailed, 'warning');
+      };
+      u.onend = end;
+      u.onerror = end;
+      this._utterance = u;
+      try {
+        ss.cancel();
+        ss.speak(u);
+      } catch (e) {
+        this._utterance = null;
+        this.noVoice(key);
+      }
+    },
+
+    noVoice(key) {
+      if (this.speakingKey === key) this.speakingKey = '';
+      this.toast(this.t.noVoice, 'warning');
+    },
+
+    pickVoice(voices, lang) {
+      const want = String(this.BCP47[lang] || lang).toLowerCase();
+      let near = null;
+      for (let i = 0; i < voices.length; i++) {
+        const v = String(voices[i].lang || '').toLowerCase().replace('_', '-');
+        if (v === want) return voices[i];
+        if (!near && (v === lang || v.indexOf(lang + '-') === 0)) near = voices[i];
+      }
+      return near;
+    },
+
+    onVoices() {
+      try {
+        this._voices = window.speechSynthesis.getVoices() || [];
+      } catch (e) {
+        this._voices = [];
+      }
+    }
+  }
+}
