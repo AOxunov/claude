@@ -50,7 +50,7 @@ for (const d of DIRS) {
 
   let data = null
   if (opts && typeof opts.data === 'function') {
-    // data() зовёт методы (readPair, hasToken) — даём их ей, как это делает Vue 2
+    // data() зовёт методы (readOther, hasToken) — даём их ей, как это делает Vue 2
     const self = Object.assign({}, opts.methods || {})
     data = opts.data.call(self)
     const declared = new Set(Object.keys(data))
@@ -69,7 +69,7 @@ for (const d of DIRS) {
     const known = new Set([...declared, ...Object.keys(opts.computed || {}), ...Object.keys(opts.methods || {}),
       ...Object.keys(opts.props || {})])
     const exprs = [...tpl.matchAll(/(?:\{\{([^}]+)\}\}|(?:v-[\w-]+|:[\w-]+|@[\w.-]+)="([^"]*)")/g)].map(x => x[1] || x[2])
-    const locals = new Set(['l', 'c', 'p', 'h', '$event', 'true', 'false', 'null', 'in', 'of'])
+    const locals = new Set(['l', 'c', 'p', 'h', 'g', '$event', 'true', 'false', 'null', 'in', 'of'])
     const unknown = new Set()
     for (const e of exprs) {
       const clean = e.replace(/'[^']*'/g, "''")

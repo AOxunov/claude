@@ -66,14 +66,14 @@
 
       <div class="stand-panel">
         <span class="grp">сайт:
-          <button v-for="l in ['uz', 'la', 'ru', 'en', 'qq']" :key="l" :class="{ on: site === l }" @click="setSite(l)">{{ l }}</button>
+          <button v-for="l in ['uz', 'la', 'ru', 'en', 'qq', 'tr', 'zh', 'de', 'ko']" :key="l" :class="{ on: site === l }" @click="setSite(l)">{{ l }}</button>
         </span>
         <span class="grp">вход:
           <button v-for="u in users" :key="u.id" :class="{ on: user === u.id }" @click="setUser(u.id)">{{ u.name }}</button>
         </span>
         <span class="grp">MyMemory:
           <select v-model="fake.mymemory">
-            <option v-for="v in ['live', 'ok', 'quota', 'null', 'throw', 'entities']" :key="v" :value="v">{{ v }}</option>
+            <option v-for="v in ['live', 'ok', 'quota', 'null', 'throw', 'entities', 'fragment', 'exact', 'far']" :key="v" :value="v">{{ v }}</option>
           </select>
         </span>
         <span class="grp">rs-voice:
@@ -87,7 +87,7 @@
           </select>
         </span>
         <button :class="{ on: tts }" @click="toggleTts">озвучка сервера: {{ tts ? 'вкл' : 'выкл' }}</button>
-        <button @click="resetPair" title="Забыть пару языков, выбранную в переводчике">сброс пары</button>
+        <button @click="resetPair" title="Забыть язык, выбранный в переводчике">сброс языка</button>
         <button @click="epoch++">пересоздать</button>
       </div>
 
@@ -151,6 +151,14 @@
     post: function (url, body) { return request('POST', url, body); }
   };
   Vue.prototype.$const = { API_ENDPOINT: window.location.origin + '/api/' };
+  // Язык страницы — как на платформе: ?locale= в адресе (tr, zh, de, ko она там не принимает),
+  // затем localStorage, затем uz
+  Object.defineProperty(Vue.prototype, '$localeInfo', {
+    get: function () {
+      var q = new URLSearchParams(window.location.search).get('locale');
+      return { locale: (['uz', 'la', 'ru', 'en', 'qq'].indexOf(q) >= 0 && q) || localStorage.getItem('platon_locale') || 'uz' };
+    }
+  });
   Vue.prototype.$bvToast = {
     toast: function (msg, opts) {
       var x = { id: ++toastId, msg: msg, title: (opts && opts.title) || '', variant: (opts && opts.variant) || '' };
@@ -204,7 +212,7 @@
           this.user = id;
         },
         resetPair: function () {
-          localStorage.removeItem('et_translator_pair');
+          localStorage.removeItem('et_translator_lang');
           this.epoch++;
         },
         toggleTts: function () {

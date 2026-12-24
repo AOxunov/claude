@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 r"""
 Стенд переводчика: компонент и те же эндпоинты P01 — через эмулятор стадий (tools/emu_tr.py) на
-локальных копиях баз (pl_tr с P01, ms_tr с 01-DDL и 02-Фразы). Проверяет связку «компонент ↔ API»
+локальных копиях баз (pl_tr с P01 и P02, ms_tr с 01, 02, 04, 05). Проверяет связку «компонент ↔ API»
 целиком: имена полей, коды отказа, лайки, страницы истории, загрузку записи.
 
   /api/v1/ti/translator/<имя>                    -> стадии P01; ответ как у платформы: {"data": тело}
@@ -126,7 +126,7 @@ class Handler(SimpleHTTPRequestHandler):
         mm = f.get('mymemory', 'live')
         if mm == 'live':
             out['live_hosts'] = ['api.mymemory.translated.net']
-        elif mm in ('ok', 'quota', 'null', 'throw', 'entities', 'string'):
+        elif mm in ('ok', 'quota', 'null', 'throw', 'entities', 'string', 'fragment', 'exact', 'far'):
             out['mymemory'] = mm
         if f.get('rsvoice') in ('ok', 'null', 'error'):
             out['rsvoice'] = f['rsvoice']

@@ -44,12 +44,32 @@ if (p.reason) {
 if (p.cached !== null && p.cached !== undefined) {
     return {text: String(p.cached), provider: "history"};
 }
-var q = String(p.q);
 var src = String(p.src);
 var dst = String(p.dst);
+var q = src === "uz" ? uzLatin(String(p.q)) : String(p.q);
 var errors = [];
 
 WHY
+
+// Узбекскую кириллицу MyMemory не переводит (отвечает пустым), а сайт по умолчанию открыт на ней.
+// Переводчикам уходит латиница; в истории остаётся текст, который ввёл пользователь.
+function uzLatin(s) {
+    var map = {"а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "ё": "yo", "ж": "j", "з": "z", "и": "i", "й": "y",
+        "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f",
+        "х": "x", "ч": "ch", "ш": "sh", "щ": "sh", "ъ": "’", "ы": "i", "ь": "", "э": "e", "ю": "yu", "я": "ya",
+        "ў": "o‘", "қ": "q", "ғ": "g‘", "ҳ": "h"};
+    return s.replace(/[А-Яа-яЁёЎўҚқҒғҲҳ]/g, function (c, i) {
+        var low = c.toLowerCase();
+        var prev = i > 0 ? s.charAt(i - 1).toLowerCase() : "";
+        var t = map[low];
+        if (low === "е") {
+            t = /[бвгджзйклмнпрстфхцчшщқғҳ]/.test(prev) ? "e" : "ye";
+        } else if (low === "ц") {
+            t = /[аеёиоуўэюя]/.test(prev) ? "ts" : "s";
+        }
+        return c === low ? t : t.charAt(0).toUpperCase() + t.substring(1);
+    });
+}
 
 function asObject(r) {
     if (typeof r === "string") {
@@ -89,6 +109,19 @@ function mmFail(text, encoding) {
     return e;
 }
 
+// translatedText у MyMemory — лучшее совпадение из общей памяти переводов. Если оно неточное, это
+// бывает обрывок чужой фразы: «Where is the bank?» на португальский — «Poker maquina» (0.86).
+// Поэтому сначала машинный перевод (в matches он подписан MT!), а память — только при точном совпадении.
+function mmText(r, data) {
+    var list = r.matches || [];
+    for (var n = 0; n < list.length; n++) {
+        if (list[n] && String(list[n]["created-by"]) === "MT!" && list[n].translation) {
+            return String(list[n].translation);
+        }
+    }
+    return data.translatedText && Number(data.match) >= 0.99 ? String(data.translatedText) : "";
+}
+
 function viaMyMemory(mode) {
     var r = asObject(http.get(mmUrl(mode), {"Accept": "application/json"}));
     if (!r) {
@@ -97,13 +130,17 @@ function viaMyMemory(mode) {
     var status = String(r.responseStatus);
     var details = r.responseDetails ? String(r.responseDetails) : "";
     var data = r.responseData || {};
-    var t = data.translatedText === null || data.translatedText === undefined ? "" : String(data.translatedText);
-    if (status !== "200" || r.quotaFinished === true || !t) {
-        throw mmFail("MyMemory " + status + ": " + (details || t || "пусто").substring(0, 300),
+    var best = data.translatedText === null || data.translatedText === undefined ? "" : String(data.translatedText);
+    if (status !== "200" || r.quotaFinished === true) {
+        throw mmFail("MyMemory " + status + ": " + (details || best || "пусто").substring(0, 300),
             /LANGUAGE|%7C/i.test(details));
     }
-    if (/MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(t)) {
-        throw mmFail("MyMemory: " + t.substring(0, 300), false);
+    if (/MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(best)) {
+        throw mmFail("MyMemory: " + best.substring(0, 300), false);
+    }
+    var t = mmText(r, data);
+    if (!t) {
+        throw mmFail("MyMemory: нет машинного перевода, совпадение " + String(data.match) + ": " + best.substring(0, 200), false);
     }
     if (/%[0-9A-F]{2}/i.test(t) && !/%[0-9A-F]{2}/i.test(q)) {
         throw mmFail("MyMemory получил текст в %-кодах: " + t.substring(0, 200), true);
@@ -236,7 +273,7 @@ ENDPOINTS = [
       (20, '_body', 'js_eval_handler', js_parse('r'))]),
 
     ('POST', 'v1/ti/translator/translate', 'bearer', False, 0,
-     'Переводчик: перевести текст (text, source, target: uz, ru, en) и сохранить в историю. '
+     'Переводчик: перевести текст (text, source, target — коды языков из phrases) и сохранить в историю. '
      'MyMemory, при сбое — rs-voice',
      [(10, 'prep', 'sql_select', sql_stage(
          'select * from project.ti_translator_translate_prepare(%s, #text::text, #source::text, #target::text)' % U, 'map')),
@@ -297,13 +334,17 @@ header = f"""-- ================================================================
 -- База — platon, не microservice. Сначала в microservice — 01-DDL.sql и 02-Фразы.sql: стадии
 -- вызывают их функции.
 --
+-- 24.12.2026 в стадии tr эндпоинта translate поправлен выбор перевода из ответа MyMemory. Где P01
+-- накатан раньше (сервер), код стадии обновляет P02: этот файл существующие стадии не трогает.
+--
 -- Эндпоинты ({n_end}, стадий {n_stages}), группа «{GROUP}»:
 """ + '\n'.join(x.rstrip() for x in lines) + f"""
 --
 -- Ответы (reason не пустой — отказ, остальные поля тогда пустые):
---   phrases    {{langs, max_text_length, voice_max_bytes, stt, tts,
---               categories: [{{code, names: {{uz, la, ru, en}}, phrases: [{{code, texts: {{uz, ru, en}}}}]}}]}};
---              stt и tts — включены ли микрофон и серверная озвучка (настройки stt_enabled, tts_enabled и ключ)
+--   phrases    {{langs: [{{code, name, names: {{uz, la, ru, en}}, stt, popular}}], max_text_length, voice_max_bytes,
+--               stt, tts, categories: [{{code, names: {{uz, la, ru, en}}, phrases: [{{code, texts: {{uz, ru, en, …}}}}]}}]}};
+--              stt и tts — включены ли микрофон и серверная озвучка (настройки stt_enabled, tts_enabled и ключ),
+--              langs[].stt — умеет ли сервер распознавать речь на этом языке
 --   translate  {{reason, id, source, target, source_text, translated_text, provider, is_liked}};
 --              reason: NO_USER, BAD_LANG, SAME_LANG, EMPTY, TOO_LONG, RATE_MINUTE, RATE_DAY, FAILED
 --   history    {{reason, items: [{{id, source, target, source_text, translated_text, provider, is_liked}}], has_more}}

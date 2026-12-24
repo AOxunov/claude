@@ -4,8 +4,8 @@
   python -I emu_tr.py <emu.py> <папка для временных файлов> [база platon] [база microservice]
   python -I emu_tr.py <emu.py> <папка> [база platon] [база microservice] --live
 
-Базы по умолчанию — pl_tr (platon с P01) и ms_tr (microservice с 01-DDL и 02-Фразы). Копии одноразовые:
-сценарий пишет в microservice историю, счётчики, сбои и файлы-записи.
+Базы по умолчанию — pl_tr (platon с P01 и P02) и ms_tr (microservice с 01, 02, 04, 05). Копии
+одноразовые: сценарий пишет в microservice историю, счётчики, сбои и файлы-записи.
 
 Модуль годится и для импорта: setup() + call() — так стенд компонента (components/serve.py) ходит в
 те же стадии на тех же базах.
@@ -32,7 +32,9 @@ StageError = Exception
 
 FAKE_HTTP = r"""
 const calls = [];
-const MM_PAIRS = new Set(['uz|en', 'en|uz', 'uz|ru', 'ru|uz', 'ru|en', 'en|ru']);
+// Коды, которые настоящий MyMemory не принимает (проверено 24.12.2026)
+const MM_BAD = new Set(['gom', 'jv', 'kaa', 'kri', 'xx']);
+const mmLang = c => /^[a-z]{2,3}(-[a-z]{2,8})?$/.test(c) && !MM_BAD.has(c);
 const cp = require('child_process');
 const fs = require('fs');
 
@@ -73,13 +75,27 @@ function mymemory(wire) {
                              quotaFinished: true, responseStatus: 429, responseDetails: 'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY.'};
   const qs = parseQuery(wire);
   const lp = (qs.langpair || '').toLowerCase();
-  if (!MM_PAIRS.has(lp)) {
+  if (lp.split('|').length !== 2 || !lp.split('|').every(mmLang)) {
     const msg = "'" + lp.toUpperCase() + "' IS AN INVALID TARGET LANGUAGE . EXAMPLE: LANGPAIR=EN|IT USING 2 LETTER ISO OR RFC3066 LIKE ZH-CN.";
     return {responseData: {translatedText: msg, match: 0}, quotaFinished: false, responseStatus: '403', responseDetails: msg};
   }
+  // Узбекскую кириллицу MyMemory не переводит: 200 и пустой перевод (проверено вживую 24.12.2026)
+  if (lp.startsWith('uz|') && /[а-яўқғҳ]/i.test(qs.q)) {
+    return {responseData: {translatedText: null, match: null}, quotaFinished: false, responseStatus: 200, responseDetails: '', matches: []};
+  }
   let t = '[' + lp + '] ' + qs.q;
   if (b === 'entities') t = t.replace(/'/g, '&#39;').replace(/"/g, '&quot;');
-  const r = {responseData: {translatedText: t, match: 0.85}, quotaFinished: false, responseStatus: 200, responseDetails: '', matches: []};
+  const mt = {id: 0, segment: qs.q, translation: t, quality: 70, 'created-by': 'MT!', match: 0.85};
+  const tm = (text, match) => ({id: '7', segment: 'What is the bank?', translation: text, quality: '74', 'created-by': 'MateCat', match});
+  const ans = (text, match, matches) => ({responseData: {translatedText: text, match}, quotaFinished: false, responseStatus: 200,
+                                          responseDetails: '', matches});
+  // fragment — память предлагает обрывок чужой фразы, машинный перевод рядом; exact — точное совпадение
+  // без машинного; far — ни того ни другого; empty — перевода нет вовсе
+  if (b === 'fragment') return ans('Poker maquina', 0.87, [tm('Poker maquina', 0.87), tm('Kje je', 0.86), mt]);
+  if (b === 'exact') return ans('Aniq tarjima', 1, [tm('Aniq tarjima', 1)]);
+  if (b === 'far') return ans('Kje je', 0.86, [tm('Kje je', 0.86)]);
+  if (b === 'empty') return ans(null, null, []);
+  const r = ans(t, 0.85, [mt]);
   return b === 'string' ? JSON.stringify(r) : r;
 }
 
@@ -257,16 +273,37 @@ def scenario(live):
     print('== фразы')
     b, err = call('GET', A + 'phrases')
     cats = (b or {}).get('categories', [])
-    check(err is None and b['langs'] == ['uz', 'ru', 'en'] and b['max_text_length'] == 500
+    check(err is None and b['max_text_length'] == 500
           and b['voice_max_bytes'] == 1048576 and b['stt'] is True and b['tts'] is False
           and [c['code'] for c in cats] == ['greeting', 'restaurant', 'taxi', 'hotel', 'shopping', 'sights', 'emergency'],
-          'phrases: 3 языка, 500 символов, запись до 1 МБ, микрофон есть, серверной озвучки нет, 7 разделов', (b, err))
-    check(sum(len(c['phrases']) for c in cats) == 53
-          and all(set(p['texts']) == {'uz', 'ru', 'en'} for c in cats for p in c['phrases'])
+          'phrases: 500 символов, запись до 1 МБ, микрофон есть, серверной озвучки нет, 7 разделов', (b, err))
+    langs = (b or {}).get('langs', [])
+    codes = [x['code'] for x in langs]
+    check(len(codes) == 133 and len(set(codes)) == 133 and codes[:4] == ['uz', 'ru', 'en', 'tr'],
+          'phrases: 133 языка без повторов, популярные первыми', (len(codes), codes[:6]))
+    check(all(set(x) == {'code', 'name', 'names', 'stt', 'popular'} and x['name']
+              and set(x['names']) == {'uz', 'la', 'ru', 'en'} and all(x['names'].values()) for x in langs),
+          'у каждого языка самоназвание и названия uz/la/ru/en')
+    pop = [x['popular'] for x in langs]
+    check(pop.count(True) == 19 and pop == sorted(pop, reverse=True) and codes[19:] == sorted(codes[19:]),
+          '19 популярных, дальше остальные по коду')
+    check({x['code'] for x in langs if x['stt']} == {'uz', 'ru', 'en', 'fr', 'es', 'it'}, 'голосовой ввод: uz, ru, en, fr, es, it')
+    full = set(cats[0]['phrases'][0]['texts']) if cats else set()
+    check(sum(len(c['phrases']) for c in cats) == 53 and len(full) == 27 and full <= set(codes)
+          and {'uz', 'ru', 'en'} | set(codes[:19]) <= full
+          and all(set(p['texts']) == full and all(p['texts'].values()) for c in cats for p in c['phrases'])
           and all(set(c['names']) == {'uz', 'la', 'ru', 'en'} for c in cats),
-          'phrases: 53 фразы, у каждой uz/ru/en, у разделов подписи uz/la/ru/en')
-    check(cats and cats[0]['phrases'][0] == {'code': 'greeting.hello', 'texts': {'uz': 'Assalomu alaykum!', 'ru': 'Здравствуйте!', 'en': 'Hello!'}},
-          'первая фраза — Assalomu alaykum!', cats and cats[0]['phrases'][0])
+          'phrases: 53 фразы на 27 языках, среди них все популярные; у разделов подписи uz/la/ru/en', (len(full), full))
+    hello = cats[0]['phrases'][0] if cats else {'texts': {}}
+    check(hello.get('code') == 'greeting.hello' and {k: hello['texts'].get(k) for k in ('uz', 'ru', 'en', 'tr', 'ko')}
+          == {'uz': 'Assalomu alaykum!', 'ru': 'Здравствуйте!', 'en': 'Hello!', 'tr': 'Merhaba!', 'ko': '안녕하세요!'},
+          'первая фраза — Assalomu alaykum!', hello)
+    ms("update project.ti_translator_languages set state = 0 where code = 'af';")
+    b, err = call('GET', A + 'phrases')
+    check(err is None and 'af' not in [x['code'] for x in b['langs']], 'скрытый язык (state = 0) не отдаётся')
+    b, err = tr('Hallo', 'af', 'en')
+    check(err is None and b == {'reason': 'BAD_LANG'} and not CALLS, 'и не переводится — BAD_LANG', b)
+    ms("update project.ti_translator_languages set state = 1 where code = 'af';")
     ms("update project.ti_translator_phrases set state = 0 where category_code = 'sights';")
     b, err = call('GET', A + 'phrases')
     check(err is None and 'sights' not in [c['code'] for c in b['categories']], 'раздел без живых фраз не отдаётся')
@@ -280,8 +317,10 @@ def scenario(live):
     for text, s, t, reason, label in (
             ('', 'uz', 'en', 'EMPTY', 'пустой текст'),
             ('  \n\t ', 'uz', 'en', 'EMPTY', 'одни пробелы'),
-            ('Salom', 'tr', 'en', 'BAD_LANG', 'турецкий не поддержан'),
+            ('Salom', 'xx', 'en', 'BAD_LANG', 'такого языка нет'),
+            ('Salom', 'uz', 'kaa', 'BAD_LANG', 'каракалпакского нет в списке: MyMemory его не знает'),
             ('Salom', 'uz', None, 'BAD_LANG', 'нет target'),
+            ('Salom', 'xx', 'xx', 'BAD_LANG', 'один и тот же неизвестный язык'),
             ('Salom', 'en', 'EN', 'SAME_LANG', 'один язык (регистр не важен)'),
             ('a' * 501, 'uz', 'en', 'TOO_LONG', '501 символ')):
         b, err = tr(text, s, t)
@@ -308,6 +347,56 @@ def scenario(live):
     b, err = tr('Registon maydoniga qanday borsam bo‘ladi?', 'uz', 'ru')
     check(err is None and b['id'] != first_id and b['translated_text'].startswith('[uz|ru]') and len(CALLS) == 1,
           'тот же текст на другой язык — новый перевод', (b, err))
+
+    print('== любые пары языков')
+    for s_, t_, text in (('tr', 'uz', 'Banka nerede?'), ('uz', 'ja', 'Bank qayerda?'), ('ko', 'ru', '은행이 어디에 있어요?'),
+                         ('ar', 'zh-tw', 'أين البنك؟'), ('ka', 'haw', 'სად არის ბანკი?')):
+        b, err = tr(text, s_, t_, T2)
+        check(err is None and b['reason'] is None and b['provider'] == 'mymemory' and b['source'] == s_ and b['target'] == t_
+              and b['translated_text'] == '[%s|%s] %s' % (s_, t_, text), '%s → %s переводится и ложится в историю' % (s_, t_), (b, err))
+    b, err = tr('Bank qayerda?', 'UZ', 'ZH-TW', T2)
+    check(err is None and b['target'] == 'zh-tw', 'регистр кода языка не важен', b)
+
+    print('== узбекская кириллица')
+    cyr = 'Ўзбекистонда ҳаёт! Етти поезд, «Ғиждувон» ва цирк: милиция, концерт'
+    lat = 'O‘zbekistonda hayot! Yetti poyezd, «G‘ijduvon» va sirk: militsiya, konsert'
+    b, err = tr(cyr, 'uz', 'ja', T2)
+    check(err is None and b['translated_text'] == '[uz|ja] ' + lat and b['provider'] == 'mymemory' and b['source_text'] == cyr,
+          'переводчику ушла латиница, в истории — кириллица, как ввели', (b, err))
+    b, err = tr(cyr, 'uz', 'ja', T2)
+    check(err is None and not CALLS and b['source_text'] == cyr, 'тот же текст ещё раз — из истории', (b, CALLS))
+    b, err = tr('Бозор қачон очилади?', 'uz', 'ru', T2, mymemory='quota')
+    check(err is None and b['translated_text'] == '<rs uz>ru> Bozor qachon ochiladi?', 'rs-voice тоже получает латиницу', b)
+    b, err = tr('Где цирк?', 'ru', 'uz', T2)
+    check(err is None and b['translated_text'] == '[ru|uz] Где цирк?', 'другие языки на кириллице не трогаем', b)
+
+    print('== что брать из ответа MyMemory')
+    mark = last_error_id()
+    b, err = tr('Where is the bank?', 'en', 'pt', T2, mymemory='fragment')
+    check(err is None and b['translated_text'] == '[en|pt] Where is the bank?' and b['provider'] == 'mymemory',
+          'память предлагает обрывок чужой фразы — берём машинный перевод', b)
+    b, err = tr('Bank', 'en', 'sr', T2, mymemory='exact')
+    check(err is None and b['translated_text'] == 'Aniq tarjima', 'точное совпадение без машинного перевода — берём его', b)
+    check(errors_since(mark) == '', 'сбоев не записано')
+    b, err = tr('Where is the shop?', 'en', 'de', T2, mymemory='far')
+    check(err is None and b['provider'] == 'rsvoice' and b['translated_text'] == '<rs en>de> Where is the shop?'
+          and errors_since(mark) == 'mymemory', 'нет ни машинного, ни точного — переводит rs-voice', b)
+    b, err = tr('Where is the school?', 'en', 'de', T2, mymemory='empty')
+    check(err is None and b['provider'] == 'rsvoice', 'пустой перевод — тоже rs-voice', b)
+    mark = last_error_id()
+    b, err = tr('Where is the shop?', 'en', 'sl', T2, mymemory='far')
+    check(err is None and b == {'reason': 'FAILED'} and not [c for c in CALLS if c['m'] == 'POST'] and errors_since(mark) == 'mymemory',
+          'словенского rs-voice не знает: его не зовём, ответ FAILED, сбой один', (b, CALLS))
+    setting('providers', 'rsvoice')
+    b, err = tr('Where is the market?', 'en', 'ka', T2)
+    check(err is None and b == {'reason': 'FAILED'} and not CALLS, 'providers = rsvoice, а пару он не знает — FAILED без запросов', (b, CALLS))
+    b, err = tr('Where is the market?', 'en', 'kk', T2)
+    check(err is None and b['provider'] == 'rsvoice', 'казахский rs-voice знает — переводит', b)
+    setting('providers', 'rsvoice, mymemory')
+    b, err = tr('Where is the square?', 'en', 'ka', T2)
+    check(err is None and b['provider'] == 'mymemory' and len(CALLS) == 1, 'очередь «rsvoice, mymemory» с пробелом: грузинский — сразу MyMemory', b)
+    setting('providers', 'mymemory,rsvoice')
+    ms("delete from project.ti_translator_history where user_id = '%s';" % T2)
 
     print('== черновик: дописывание фразы не плодит строк')
     n0 = ms("select count(*) from project.ti_translator_history where user_id = '%s';" % T2)
@@ -474,7 +563,8 @@ def scenario(live):
 
     for fid, lang, user, reason, label in (
             ('8a81819bemu0000000000001', 'uz', None, 'NO_USER', 'без пользователя'),
-            ('8a81819bemu0000000000007', 'tr', T1, 'BAD_LANG', 'язык tr'),
+            ('8a81819bemu0000000000007', 'tr', T1, 'BAD_LANG', 'турецкий: переводим, но речь не распознаём'),
+            ('8a81819bemu0000000000007', 'xx', T1, 'BAD_LANG', 'такого языка нет'),
             ('../../etc/passwd', 'uz', T1, 'STT_FILE', 'id с / и точками'),
             ('8a81819bemu0000000000002', 'uz', T1, 'STT_FILE', 'чужая запись'),
             ('8a81819bemu0000000000003', 'uz', T1, 'STT_FILE', 'не звук (jpg)'),
@@ -565,6 +655,10 @@ def scenario(live):
         print('   MyMemory:', b, err)
         check(err is None and b['reason'] is None and b['provider'] == 'mymemory' and 'Registan' in b['translated_text'],
               'MyMemory вживую: uz→en', b)
+        b, err = tr('Where is the bank?', 'en', 'ro', T4, live=True)
+        print('   en→ro:', b, err)
+        check(err is None and b['reason'] is None and 'banca' in b['translated_text'].lower(),
+              'MyMemory вживую: en→ro — перевод, а не обрывок из памяти («A perfect co...»)', b)
         if key:
             setting('providers', 'rsvoice')
             b, err = tr('Где ближайшая аптека?', 'ru', 'uz', T4, live=True, key=key)

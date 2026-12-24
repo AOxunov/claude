@@ -49,30 +49,26 @@
 
 /* ---------- языки ---------- */
 .ttr-root .ttr-langs {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
 }
 .ttr-root .ttr-select {
-  position: relative;
   flex: 1 1 0;
   min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin: 0;
   padding: 12px;
   border-radius: 14px;
   background: #F9FAFC;
-  cursor: pointer;
   transition: var(--transition, all .3s ease);
 }
-.ttr-root .ttr-select:hover {
+.ttr-root .ttr-select:hover:not(:disabled),
+.ttr-root .ttr-select--open {
   background: #F1F4F9;
-}
-.ttr-root .ttr-select:focus-within {
-  box-shadow: 0 0 0 2px rgba(24, 89, 237, .3);
 }
 .ttr-root .ttr-select__name {
   overflow: hidden;
@@ -86,26 +82,115 @@
 .ttr-root .ttr-select__arrow {
   width: 16px;
   height: 16px;
+  transition: transform .3s ease;
 }
-.ttr-root .ttr-select__native {
+.ttr-root .ttr-select--open .ttr-select__arrow {
+  transform: rotate(180deg);
+}
+/* Список: шириной со свою кнопку, но не уже 320px; на телефоне — во всю ширину */
+.ttr-root .ttr-picker {
   position: absolute;
-  top: 0;
+  z-index: 30;
+  top: 100%;
   left: 0;
+  width: calc(50% - 34px);
+  min-width: 320px;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid #E1E8F0;
+  border-radius: 18px;
+  background: var(--color-white, #FFFFFF);
+  box-shadow: 0 16px 40px rgba(16, 23, 42, .14);
+}
+.ttr-root .ttr-picker--dst {
+  left: auto;
+  right: 0;
+}
+.ttr-root .ttr-picker__search {
+  position: relative;
+  margin-bottom: 6px;
+}
+.ttr-root .ttr-picker__lens {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
+  color: #64748B;
+  pointer-events: none;
+}
+.ttr-root .ttr-picker__input {
+  display: block;
   width: 100%;
-  height: 100%;
+  height: 44px;
   margin: 0;
-  padding: 0;
-  border: 0;
-  opacity: 0;
+  padding: 0 12px 0 38px;
+  border: 1px solid #E1E8F0;
+  border-radius: 12px;
+  outline: 0;
+  box-shadow: none;
+  background: #F9FAFC;
+  color: var(--color-dark-blue, #10172A);
+  font-family: var(--font-inter-medium, inherit);
+  font-size: 15px;
+  line-height: 150%;
+}
+.ttr-root .ttr-picker__input:focus {
+  border-color: var(--color-blue, #1859ED);
+}
+.ttr-root .ttr-picker__input::placeholder {
+  color: #64748B;
+  opacity: 1;
+}
+.ttr-root .ttr-picker__list {
+  max-height: 340px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ttr-root .ttr-picker__group,
+.ttr-root .ttr-picker__empty {
+  padding: 10px 12px 4px;
+  color: #64748B;
+  font-size: 13px;
+  line-height: 150%;
+}
+.ttr-root .ttr-lang {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 15px;
+  line-height: 150%;
   cursor: pointer;
-  font-size: 16px;
-  -webkit-appearance: none;
-  appearance: none;
+}
+.ttr-root .ttr-lang--active {
+  background: #F1F4F9;
+}
+.ttr-root .ttr-lang--on {
+  color: var(--color-blue, #1859ED);
+}
+.ttr-root .ttr-lang__native {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #64748B;
+  font-size: 13px;
+  text-align: right;
+}
+.ttr-root .ttr-lang__check {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
 }
 .ttr-root .ttr-swap {
-  flex: 0 0 50px;
-  width: 50px;
-  height: 48px;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -114,12 +199,16 @@
   background: var(--color-dark-blue, #10172A);
   transition: var(--transition, all .3s ease);
 }
+.ttr-root .ttr-select:disabled,
+.ttr-root .ttr-swap:disabled {
+  opacity: .5;
+}
 .ttr-root .ttr-swap svg {
   width: 22px;
   height: 22px;
   transition: transform .3s ease;
 }
-.ttr-root .ttr-swap:hover svg {
+.ttr-root .ttr-swap:hover:not(:disabled) svg {
   transform: rotate(180deg);
 }
 
@@ -173,6 +262,7 @@
 .ttr-root .ttr-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 24px;
 }
 .ttr-root .ttr-card {
@@ -181,11 +271,12 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 16px;
-  min-height: 272px;
+  min-height: 216px;
   padding: 24px;
   border-radius: 24px;
 }
 .ttr-root .ttr-card--input {
+  min-height: 258px;
   border: 1px solid #E1E8F0;
   background: var(--color-white, #FFFFFF);
 }
@@ -196,7 +287,7 @@
   display: block;
   flex: 1 1 auto;
   width: 100%;
-  min-height: 168px;
+  min-height: 140px;
   margin: 0;
   padding: 0 36px 0 0;
   border: 0;
@@ -292,6 +383,14 @@
 .ttr-root .ttr-mic--wait {
   opacity: .75;
 }
+/* На этом языке речь не распознаётся: кнопка объясняет это по нажатию */
+.ttr-root .ttr-mic--off,
+.ttr-root .ttr-mic--off:hover:not(:disabled) {
+  color: #64748B;
+  background: #E1E8F0;
+  border-color: #E1E8F0;
+  box-shadow: none;
+}
 .ttr-root .ttr-result {
   flex: 1 1 auto;
   white-space: pre-wrap;
@@ -323,8 +422,8 @@
 }
 .ttr-root .ttr-speak {
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -338,8 +437,6 @@
   height: 20px;
 }
 .ttr-root .ttr-speak--soft {
-  width: 36px;
-  height: 36px;
   background: #EFF4FE;
 }
 .ttr-root .ttr-speak:hover,
@@ -354,7 +451,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-radius: 200px;
   color: var(--color-blue, #1859ED);
   background: var(--color-white, #FFFFFF);
@@ -401,7 +498,9 @@
   align-items: center;
   gap: 6px;
   color: var(--color-blue, #1859ED);
+  font-family: var(--font-inter-bold, inherit);
   font-size: 14px;
+  font-weight: 600;
   line-height: 150%;
   white-space: nowrap;
 }
@@ -425,11 +524,14 @@
 .ttr-root .ttr-note .ttr-link {
   margin-left: 6px;
 }
+.ttr-root .ttr-note--phrases {
+  margin-bottom: 16px;
+}
 .ttr-root .ttr-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 16px;
 }
 .ttr-root .ttr-chip {
   padding: 9px 16px;
@@ -452,53 +554,39 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 0;
+  padding: 14px 0;
   border-top: 1px solid #E1E8F0;
 }
+/* Фраза и перевод — в строку; не помещаются (узкая колонка, телефон) — друг под другом */
 .ttr-root .ttr-phrase__texts {
   flex: 1 1 auto;
   min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 24px;
   padding: 8px 0;
 }
-.ttr-root .ttr-phrase__src {
-  color: var(--color-dark-blue, #10172A);
+.ttr-root .ttr-phrase__src,
+.ttr-root .ttr-phrase__dst {
+  min-width: 0;
   font-size: 15px;
   line-height: 150%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.ttr-root .ttr-phrase__src {
+  flex: 1 1 285px;
+  color: var(--color-dark-blue, #10172A);
+  font-family: var(--font-inter-bold, inherit);
+  font-weight: 600;
   transition: var(--transition, all .3s ease);
 }
 .ttr-root .ttr-phrase__dst {
+  flex: 999 1 240px;
   color: #465568;
-  font-size: 15px;
-  line-height: 150%;
 }
-.ttr-root button.ttr-phrase__texts:hover .ttr-phrase__src {
+.ttr-root button.ttr-phrase__texts:hover:not(:disabled) .ttr-phrase__src {
   color: var(--color-blue, #1859ED);
-}
-.ttr-root .ttr-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: 200px;
-  border: 1px solid #E1E8F0;
-  color: var(--color-blue, #1859ED);
-  font-size: 13px;
-  line-height: 150%;
-  white-space: nowrap;
-  transition: var(--transition, all .3s ease);
-}
-.ttr-root .ttr-tab svg {
-  width: 16px;
-  height: 16px;
-}
-.ttr-root .ttr-tab:hover,
-.ttr-root .ttr-tab--on {
-  color: var(--color-white, #FFFFFF);
-  background: var(--color-blue, #1859ED);
-  border-color: var(--color-blue, #1859ED);
 }
 .ttr-root .ttr-history {
   display: flex;
@@ -543,10 +631,13 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  text-align: left;
 }
 .ttr-root .ttr-item__src {
   color: var(--color-dark-blue, #10172A);
+  font-family: var(--font-inter-bold, inherit);
   font-size: 15px;
+  font-weight: 600;
   line-height: 150%;
   transition: var(--transition, all .3s ease);
 }
@@ -555,22 +646,16 @@
   font-size: 13px;
   line-height: 150%;
 }
-.ttr-root .ttr-item__pair {
-  color: #94A3B8;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: .02em;
-}
 .ttr-root .ttr-item__go {
   width: 20px;
   height: 20px;
   color: #94A3B8;
   transition: transform .3s ease;
 }
-.ttr-root .ttr-item:hover .ttr-item__src {
+.ttr-root .ttr-item:hover:not(:disabled) .ttr-item__src {
   color: var(--color-blue, #1859ED);
 }
-.ttr-root .ttr-item:hover .ttr-item__go {
+.ttr-root .ttr-item:hover:not(:disabled) .ttr-item__go {
   transform: translateX(4px);
 }
 .ttr-root .ttr-more {
@@ -595,13 +680,11 @@
 @keyframes ttr-pulse { 0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, .45); } 100% { box-shadow: 0 0 0 12px rgba(220, 38, 38, 0); } }
 @keyframes ttr-wave { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 
-@media (max-width: 992px) {
-  .ttr-root .ttr-phrase__texts {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
-  }
-}
 @media (max-width: 768px) {
+  /* нажали фразу внизу — страница поднимается к языкам; шапка на телефоне выше отступа сайта на 8px */
+  .ttr-root .ttr-langs {
+    scroll-margin-top: 16px;
+  }
   .ttr-root .ttr-cards {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
@@ -633,6 +716,19 @@
     width: 40px;
     height: 40px;
   }
+  .ttr-root .ttr-picker {
+    width: 100%;
+    min-width: 0;
+  }
+  .ttr-root .ttr-picker__input {
+    font-size: 16px;
+  }
+  .ttr-root .ttr-picker__list {
+    max-height: 300px;
+  }
+  .ttr-root .ttr-phrase {
+    padding: 8px 0;
+  }
   .ttr-root .ttr-card,
   .ttr-root .ttr-box,
   .ttr-root .ttr-login {
@@ -661,7 +757,7 @@
   .ttr-root .ttr-chips {
     flex-wrap: nowrap;
     overflow-x: auto;
-    margin: 0 -16px 8px;
+    margin: 0 -16px 12px;
     padding: 0 16px 4px;
     scrollbar-width: none;
   }

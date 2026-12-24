@@ -29,6 +29,11 @@
         emptySaved: 'Са\u049bланган таржималар йў\u049b. Таржимани «Са\u049bлаш» тугмаси билан са\u049bланг.',
         historyError: 'Тарихни юклаб бўлмади.', more: 'Яна кўрсатиш', loading: 'Юкланмо\u049bда…', retry: '\u049aайта уриниш',
         toastTitle: 'Таржимон',
+        searchLang: 'Тилни \u049bидириш…', langsPopular: 'Оммабоп тиллар', langsOther: 'Бош\u049bа тиллар',
+        langNotFound: 'Бундай тил топилмади.',
+        micLangs: 'Овозли киритиш шу тилларда ишлайди: {n}.',
+        noReady: 'Бу тилда тайёр иборалар йў\u049b. Иборани босинг — таржима \u049bиламиз.',
+        noReadyGuest: 'Бу тилда тайёр иборалар йў\u049b. Тизимга кирсангиз, иборани босиб таржима \u049bилишингиз мумкин.',
         noVoice: 'Браузерингизда бу тил учун овоз йў\u049b',
         speakFailed: 'Овоз чи\u049bариб бўлмади',
         copyFailed: 'Нусха олиб бўлмади',
@@ -64,6 +69,11 @@
         emptySaved: 'Saqlangan tarjimalar yo‘q. Tarjimani «Saqlash» tugmasi bilan saqlang.',
         historyError: 'Tarixni yuklab bo‘lmadi.', more: 'Yana ko‘rsatish', loading: 'Yuklanmoqda…', retry: 'Qayta urinish',
         toastTitle: 'Tarjimon',
+        searchLang: 'Tilni qidirish…', langsPopular: 'Ommabop tillar', langsOther: 'Boshqa tillar',
+        langNotFound: 'Bunday til topilmadi.',
+        micLangs: 'Ovozli kiritish shu tillarda ishlaydi: {n}.',
+        noReady: 'Bu tilda tayyor iboralar yo‘q. Iborani bosing — tarjima qilamiz.',
+        noReadyGuest: 'Bu tilda tayyor iboralar yo‘q. Tizimga kirsangiz, iborani bosib tarjima qilishingiz mumkin.',
         noVoice: 'Brauzeringizda bu til uchun ovoz yo‘q',
         speakFailed: 'Ovoz chiqarib bo‘lmadi',
         copyFailed: 'Nusxa olib bo‘lmadi',
@@ -99,6 +109,11 @@
         emptySaved: 'Сохранённых переводов нет. Сохраните перевод кнопкой «Сохранить».',
         historyError: 'Не удалось загрузить историю.', more: 'Показать ещё', loading: 'Загрузка…', retry: 'Повторить',
         toastTitle: 'Переводчик',
+        searchLang: 'Найти язык…', langsPopular: 'Популярные языки', langsOther: 'Другие языки',
+        langNotFound: 'Такого языка нет.',
+        micLangs: 'Голосовой ввод работает для языков: {n}.',
+        noReady: 'Готовых фраз на этом языке нет. Нажмите на фразу, и мы её переведём.',
+        noReadyGuest: 'Готовых фраз на этом языке нет. После входа фразу можно перевести нажатием.',
         noVoice: 'В браузере нет голоса для этого языка',
         speakFailed: 'Не удалось воспроизвести озвучку',
         copyFailed: 'Не удалось скопировать',
@@ -134,6 +149,11 @@
         emptySaved: 'No saved translations yet. Use the Save button to keep one.',
         historyError: 'Could not load the history.', more: 'Show more', loading: 'Loading…', retry: 'Retry',
         toastTitle: 'Translator',
+        searchLang: 'Search languages…', langsPopular: 'Popular languages', langsOther: 'Other languages',
+        langNotFound: 'No such language.',
+        micLangs: 'Voice input works for: {n}.',
+        noReady: 'No ready-made phrases in this language. Tap a phrase to translate it.',
+        noReadyGuest: 'No ready-made phrases in this language. Sign in to translate them with a tap.',
         noVoice: 'Your browser has no voice for this language',
         speakFailed: 'Could not play the audio',
         copyFailed: 'Could not copy',
@@ -154,28 +174,49 @@
       }
     };
 
-    let site = 'uz';
+    // Язык, с которым открыта страница. Платформа считает его сама: ?locale= в адресе, затем
+    // выбор посетителя. В одном localStorage языка из адреса нет
+    let site = (this.$localeInfo && this.$localeInfo.locale) || '';
     try {
-      site = localStorage.getItem('platon_locale') || 'uz';
-    } catch (e) { /* приватный режим — остаёмся на умолчании */ }
-    if (!UI[site]) site = 'la';                 // qq (каракалпакский) и прочие — латиницей
+      site = site || localStorage.getItem('platon_locale') || 'uz';
+    } catch (e) { site = 'uz'; /* localStorage закрыт настройками браузера */ }
+
+    // Исходный язык — всегда язык страницы. В настройках сайта, кроме uz, la, ru и en, есть tr, zh,
+    // de и ko. qq (каракалпакский) переводить некому — узбекский
+    const page = site === 'la' || site === 'qq' ? 'uz' : site;
+    // Подписей четыре набора: qq — узбекской латиницей, остальным языкам — английские
+    if (!UI[site]) site = site === 'qq' ? 'la' : 'en';
 
     let canRecord = false;
     try {
       canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
     } catch (e) { /* нет navigator — нет и микрофона */ }
 
-    const pair = this.readPair(site);
+    // Второй язык — последний выбранный, а без него английский для узбекской страницы и узбекский
+    // для остальных
+    const other = this.readOther(page);
+    // Языки, пока не пришёл список с сервера (phrases.langs). name — самоназвание
+    const langs = [
+      { code: 'uz', name: 'O‘zbekcha', names: { uz: 'Ўзбекча', la: 'O‘zbekcha', ru: 'Узбекский', en: 'Uzbek' }, stt: true, popular: true },
+      { code: 'ru', name: 'Русский', names: { uz: 'Русча', la: 'Ruscha', ru: 'Русский', en: 'Russian' }, stt: true, popular: true },
+      { code: 'en', name: 'English', names: { uz: 'Инглизча', la: 'Inglizcha', ru: 'Английский', en: 'English' }, stt: true, popular: true }
+    ];
+    const own = { tr: 'T\u00fcrk\u00e7e', zh: '\u4e2d\u6587\uff08\u7b80\u4f53\uff09', de: 'Deutsch', ko: '\ud55c\uad6d\uc5b4' };
+    [{ code: page, name: own[page] || page.toUpperCase() }, other].forEach(function (x) {
+      if (langs.some(function (l) { return l.code === x.code; })) return;
+      langs.push({ code: x.code, name: x.name, names: {}, stt: false, popular: true });
+    });
     return {
       UI: Object.freeze(UI),
-      // Языки — самоназваниями: путешественник узнаёт свой язык при любой локали сайта
-      LANG_NAMES: Object.freeze({ uz: 'O‘zbekcha', ru: 'Русский', en: 'English' }),
-      BCP47: Object.freeze({ uz: 'uz-UZ', ru: 'ru-RU', en: 'en-US' }),
+      // Коды голосов браузера там, где они не совпадают с кодом языка или важна страна
+      BCP47: Object.freeze({
+        uz: 'uz-UZ', ru: 'ru-RU', en: 'en-US', de: 'de-DE', fr: 'fr-FR', es: 'es-ES',
+        zh: 'zh-CN', yue: 'zh-HK', no: 'nb-NO', tl: 'fil-PH'
+      }),
       // Коды отказа API, у которых есть своя подпись; остальные — GENERIC
       REASONS: Object.freeze(['FAILED', 'RATE_MINUTE', 'RATE_DAY', 'TOO_LONG', 'NETWORK', 'GENERIC', 'UPLOAD',
         'STT_EMPTY', 'STT_FAILED', 'STT_BUSY', 'STT_TOO_BIG', 'STT_OFF', 'LIKED_LIMIT']),
-      langs: Object.freeze(['uz', 'ru', 'en']),
-      PHRASES_SHORT: 4,                 // столько фраз раздела видно до «Барча иборалар»
+      PHRASES_SHORT: 5,                 // столько фраз раздела видно до «Барча иборалар»
       HISTORY_PAGE: 5,
       DEBOUNCE_MS: 1000,                // перевод — через секунду после того, как перестали печатать
       REC_MAX_S: 30,                    // запись с микрофона, секунд
@@ -183,8 +224,15 @@
       site: site,
       authed: this.hasToken(),
       canRecord: canRecord,
-      src: pair[0],
-      dst: pair[1],
+      pageLang: page,
+      langs: Object.freeze(langs),      // [{code, name, names, stt, popular}] из phrases
+      src: page,
+      dst: other.code,
+
+      uid: 'ttr-' + Math.random().toString(36).slice(2, 8),   // приставка id в списке языков
+      picker: '',                       // открытый список языков: '' | src | dst
+      query: '',
+      activeLang: '',                   // строка списка, выбранная стрелками или мышью
 
       text: '',
       result: '',
@@ -226,18 +274,70 @@
       return this.site;
     },
 
-    srcModel: {
-      get() { return this.src; },
-      set(v) { this.setSrc(v); }
+    langMap() {
+      const map = {};
+      this.langs.forEach(function (l) { map[l.code] = l; });
+      return map;
     },
 
-    dstModel: {
-      get() { return this.dst; },
-      set(v) { this.setDst(v); }
+    // Строки списка: популярные в порядке сервера, остальные по алфавиту языка сайта.
+    // keys — всё, по чему язык ищут: код, самоназвание и названия на всех языках сайта
+    langRows() {
+      const rows = this.langs.map(l => {
+        const n = l.names || {};
+        return {
+          code: l.code,
+          name: l.name,
+          label: this.langLabel(l.code),
+          popular: l.popular === true,
+          keys: [l.code, l.name, n.uz, n.la, n.ru, n.en].filter(Boolean).map(this.fold)
+        };
+      });
+      const loc = this.uiLang;
+      const rest = rows.filter(function (r) { return !r.popular; })
+        .sort(function (a, b) { return a.label.localeCompare(b.label, loc); });
+      return Object.freeze(rows.filter(function (r) { return r.popular; }).concat(rest));
+    },
+
+    pickerGroups() {
+      if (!this.picker) return [];
+      const q = this.fold(this.query);
+      const rows = this.langRows;
+      if (!q) {
+        return [
+          { code: 'popular', title: this.t.langsPopular, items: rows.filter(function (r) { return r.popular; }) },
+          { code: 'other', title: this.t.langsOther, items: rows.filter(function (r) { return !r.popular; }) }
+        ].filter(function (g) { return g.items.length; });
+      }
+      const starts = rows.filter(function (r) { return r.keys.some(function (k) { return k.indexOf(q) === 0; }); });
+      const inside = rows.filter(function (r) {
+        return starts.indexOf(r) < 0 && r.keys.some(function (k) { return k.indexOf(q) > 0; });
+      });
+      const found = starts.concat(inside);
+      return found.length ? [{ code: 'found', title: '', items: found }] : [];
+    },
+
+    pickerCodes() {
+      return this.pickerGroups.reduce(function (all, g) {
+        return all.concat(g.items.map(function (r) { return r.code; }));
+      }, []);
     },
 
     micOn() {
       return this.authed && this.sttOn && this.canRecord;
+    },
+
+    // Речь на исходном языке сервер распознаёт. Не распознаёт — микрофон серый и объясняет, где он работает
+    srcStt() {
+      const l = this.langMap[this.src];
+      return !!(l && l.stt);
+    },
+
+    micTitle() {
+      if (this.micState === 'rec') return this.t.micStop;
+      if (this.srcStt) return this.t.mic;
+      const names = this.langs.filter(function (l) { return l.stt; }).map(l => this.langLabel(l.code));
+      return this.fmt(this.t.micLangs, names.join(', '));
     },
 
     recClock() {
@@ -251,16 +351,21 @@
       return this.t.placeholder;
     },
 
+    // Строки раздела {code, from, text, ready}. text — фраза на исходном языке, а если её на нём
+    // нет — на языке страницы. ready — готовый перевод; пусто — фразу переведёт обычный перевод
     catPhrases() {
-      const src = this.src;
       const dst = this.dst;
-      for (let i = 0; i < this.categories.length; i++) {
-        const c = this.categories[i];
-        if (c.code === this.activeCat) {
-          return c.phrases.filter(function (p) { return p.texts && p.texts[src] && p.texts[dst]; });
-        }
-      }
-      return [];
+      const order = [this.src, this.pageLang, 'en', 'ru', 'uz'].filter(function (l) { return l !== dst; });
+      const cat = this.categories.find(c => c.code === this.activeCat);
+      return (cat ? cat.phrases : []).map(function (p) {
+        const texts = p.texts || {};
+        const from = order.find(function (l) { return texts[l]; });
+        return from ? { code: p.code, from: from, text: texts[from], ready: texts[dst] || '' } : null;
+      }).filter(Boolean);
+    },
+
+    noReady() {
+      return this.catPhrases.length > 0 && !this.catPhrases.some(function (p) { return p.ready; });
     },
 
     shownPhrases() {
@@ -284,6 +389,13 @@
   watch: {
     text() {
       this.schedule();
+    },
+
+    // Искали — первая найденная строка сразу под Enter
+    query() {
+      if (!this.picker) return;
+      this.activeLang = this.query.trim() ? (this.pickerCodes[0] || '') : this[this.picker];
+      this.revealActive();
     }
   },
 
@@ -320,6 +432,7 @@
 
   beforeDestroy() {
     this._gone = true;
+    document.removeEventListener('pointerdown', this.onOutside, true);
     clearTimeout(this._debounceTimer);
     clearTimeout(this._copiedTimer);
     const rec = this._recorder;
@@ -342,22 +455,33 @@
   methods: {
 
     // ---------- языки ----------
-    // Пара языков запоминается; без неё — от локали сайта. Вызывается из data().
-    readPair(site) {
-      const langs = ['uz', 'ru', 'en'];
+    // Второй язык пары: последний выбранный. Имя хранится рядом с кодом: список языков придёт
+    // с сервера позже, а кнопку рисуем сразу. Вызывается из data().
+    readOther(page) {
       try {
-        const v = String(localStorage.getItem('et_translator_pair') || '').split('|');
-        if (v.length === 2 && v[0] !== v[1] && langs.indexOf(v[0]) >= 0 && langs.indexOf(v[1]) >= 0) return v;
+        const v = String(localStorage.getItem('et_translator_lang') || '').split('|');
+        if (/^[a-z]{2,3}(-[a-z]{2,8})?$/.test(v[0]) && v[0] !== page && v[1]) return { code: v[0], name: v[1].slice(0, 60) };
       } catch (e) { /* приватный режим */ }
-      if (site === 'ru') return ['ru', 'uz'];
-      if (site === 'en') return ['en', 'uz'];
-      return ['uz', 'en'];
+      return page === 'uz' ? { code: 'en', name: 'English' } : { code: 'uz', name: 'O‘zbekcha' };
     },
 
-    savePair() {
+    // Язык страницы не запоминаем: он и так станет исходным
+    saveOther() {
+      const code = this.dst !== this.pageLang ? this.dst : this.src;
       try {
-        localStorage.setItem('et_translator_pair', this.src + '|' + this.dst);
+        localStorage.setItem('et_translator_lang', code + '|' + this.langName(code));
       } catch (e) { /* приватный режим */ }
+    },
+
+    // Список языков с сервера. Выбранный язык могли скрыть — тогда возвращаемся к обычной паре
+    applyLangs(list) {
+      const langs = (list || []).filter(function (l) { return l && l.code && l.name && l.names; });
+      if (langs.length < 2) return;
+      this.langs = Object.freeze(langs);
+      // Языка страницы в списке нет — вместо него язык подписей
+      if (!this.langMap[this.pageLang]) this.pageLang = this.site === 'ru' || this.site === 'en' ? this.site : 'uz';
+      if (!this.langMap[this.src]) this.src = this.dst === this.pageLang ? 'uz' : this.pageLang;
+      if (!this.langMap[this.dst] || this.dst === this.src) this.dst = this.src === 'uz' ? 'en' : 'uz';
     },
 
     hasToken() {
@@ -368,8 +492,84 @@
       }
     },
 
-    langName(l) {
-      return this.LANG_NAMES[l] || l;
+    // Самоназвание: свой язык путешественник узнаёт при любом языке сайта
+    langName(code) {
+      const l = this.langMap[code];
+      return l ? l.name : String(code || '').toUpperCase();
+    },
+
+    // Название на языке сайта
+    langLabel(code) {
+      const l = this.langMap[code];
+      const n = (l && l.names) || {};
+      return n[this.site] || n.en || this.langName(code);
+    },
+
+    // Для поиска: без регистра, диакритики и апострофов; \u049b, \u0493, \u04b3 — как к, г, х
+    fold(v) {
+      return String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'`‘’\u02bb\u02bc]/g, '')
+        .replace(/\u049b/g, 'к').replace(/\u0493/g, 'г').replace(/\u04b3/g, 'х').trim();
+    },
+
+    togglePicker(side) {
+      if (this.picker === side) { this.closePicker(false); return; }
+      this.query = '';
+      this.picker = side;
+      this.activeLang = this[side];
+      document.addEventListener('pointerdown', this.onOutside, true);
+      this.revealActive();
+      // На телефоне клавиатура закрыла бы список — там в поиск нажимают сами
+      let touch = false;
+      try { touch = window.matchMedia('(pointer: coarse)').matches; } catch (e) { /* старый браузер */ }
+      if (!touch) this.$nextTick(() => { if (this.$refs.search) this.$refs.search.focus(); });
+    },
+
+    closePicker(focusBack) {
+      if (!this.picker) return;
+      const btn = this.picker === 'src' ? this.$refs.srcBtn : this.$refs.dstBtn;
+      this.picker = '';
+      document.removeEventListener('pointerdown', this.onOutside, true);
+      if (focusBack && btn) btn.focus();
+    },
+
+    onOutside(e) {
+      if (!this.$refs.langs || !this.$refs.langs.contains(e.target)) this.closePicker(false);
+    },
+
+    pickLang(code) {
+      const side = this.picker;
+      this.closePicker(true);
+      if (side === 'src') this.setSrc(code);
+      else this.setDst(code);
+    },
+
+    onPickerKey(e) {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Tab') { this.closePicker(false); return; }
+      const codes = this.pickerCodes;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (codes.indexOf(this.activeLang) >= 0) this.pickLang(this.activeLang);
+      } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && codes.length) {
+        e.preventDefault();
+        const at = codes.indexOf(this.activeLang);
+        const next = e.key === 'ArrowDown' ? at + 1 : (at < 0 ? codes.length : at) - 1;
+        this.activeLang = codes[(next + codes.length) % codes.length];
+        this.revealActive();
+      }
+    },
+
+    // Прокрутить сам список к активной строке, страницу не трогая
+    revealActive() {
+      this.$nextTick(() => {
+        const list = this.$refs.list;
+        const el = list && list.querySelector('.ttr-lang--active');
+        if (!el) return;
+        const box = list.getBoundingClientRect();
+        const row = el.getBoundingClientRect();
+        if (row.top < box.top) list.scrollTop -= box.top - row.top + 40;       // 40 — видно и заголовок группы
+        else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom + 8;
+      });
     },
 
     // Выбрали в одном списке язык другого — меняем местами, как привычно по другим переводчикам
@@ -388,17 +588,18 @@
     },
 
     langChanged() {
-      this.savePair();
+      this.saveOther();
       this.stopSpeaking();
       if (this.text.trim()) this.translateNow();
     },
 
     // Перевод становится исходным текстом и переводится обратно
     swap() {
+      this.closePicker(false);
       const s = this.src;
       this.src = this.dst;
       this.dst = s;
-      this.savePair();
+      this.saveOther();
       this.stopSpeaking();
       const back = this.result;
       if (back) {
@@ -410,8 +611,8 @@
       if (this.text.trim()) this.translateNow();
     },
 
-    pairLabel(h) {
-      return String(h.source || '').toUpperCase() + ' › ' + String(h.target || '').toUpperCase();
+    pairTitle(h) {
+      return this.langLabel(h.source) + ' \u2192 ' + this.langLabel(h.target);
     },
 
     // ---------- перевод ----------
@@ -542,19 +743,31 @@
       if (src !== this.src || dst !== this.dst) {
         this.src = src;
         this.dst = dst;
-        this.savePair();
+        this.saveOther();
       }
       this._lastKey = this.keyOf(src, dst, String(text).trim());
       this.text = text;
       this.result = result;
       this.current = item;
-      // Пара языков могла смениться — показываем её вместе с полями (снизу страницы — подкрутка вверх)
+      this.revealTop();
+    },
+
+    // Пара языков могла смениться — показываем её вместе с полями (снизу страницы — подкрутка вверх)
+    revealTop() {
       const el = this.$refs.langs;
       if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
     },
 
     usePhrase(p) {
-      this.showReady(this.src, this.dst, p.texts[this.src], p.texts[this.dst], null);
+      if (p.ready) { this.showReady(p.from, this.dst, p.text, p.ready, null); return; }
+      this.stopSpeaking();
+      if (p.from !== this.src) {
+        this.src = p.from;
+        this.saveOther();
+      }
+      this.text = p.text;
+      this.translateNow();
+      this.revealTop();
     },
 
     openItem(h) {
@@ -687,6 +900,7 @@
         .then(d => {
           const cats = (d.categories || []).filter(function (c) { return c && c.code && c.phrases && c.phrases.length; });
           this.categories = Object.freeze(cats);
+          this.applyLangs(d.langs);
           if (d.max_text_length > 0) this.maxLen = d.max_text_length;
           if (d.voice_max_bytes > 0) this.voiceMaxBytes = d.voice_max_bytes;
           this.sttOn = d.stt === true;
@@ -764,6 +978,7 @@
     toggleMic() {
       if (this.micState === 'rec') { this.stopRec(); return; }
       if (this.micState) return;
+      if (!this.srcStt) { this.toast(this.micTitle, 'warning'); return; }
       this.startRec();
     },
 

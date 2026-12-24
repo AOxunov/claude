@@ -6,7 +6,8 @@
 -- её скрывают: update project.ti_translator_phrases set state = 0 where code = '...';
 --
 -- names раздела — подпись по локали сайта: uz (кириллица), la (латиница), ru, en.
--- texts фразы — по языкам переводчика: uz (латиница, как сам перевод), ru, en.
+-- texts фразы — uz (латиница, как сам перевод), ru, en. Остальные языки — 05-Все-языки.sql, повторный
+-- запуск этого файла их не трогает.
 -- Апостроф узбекской латиницы — ‘ (o‘, g‘) и ’ (тутуқ белгиси), как в аудиогиде.
 --
 -- Запуск: база microservice, после 01-DDL.sql, весь файл одним прогоном.
@@ -101,7 +102,7 @@ values
 on conflict (code) do update
     set category_code = excluded.category_code,
         sort_order    = excluded.sort_order,
-        texts         = excluded.texts,
+        texts         = project.ti_translator_phrases.texts || excluded.texts,
         state         = 1,
         updated_at    = now();
 
