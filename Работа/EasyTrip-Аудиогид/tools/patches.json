@@ -145,5 +145,12 @@
    "replace": "So‘fiylar maskani",
    "reason": "в записи диктор не говорит «Bu xonaqoh —»: после «…binoga qarang» сразу «so‘fiylar maskani»; с этими словами абзац не находился в записи и не показывался"
   }
+ ],
+ "zindan.uz": [
+  {
+   "find": "Quyosh nuriga chiqar ekansiz, chuqur nafas oling.",
+   "replace": "Chuqur nafas oling.",
+   "reason": "диктор пропустил «Quyosh nuriga chiqar ekansiz» («Выходя на солнечный свет»); текст по записи"
+  }
  ]
 }

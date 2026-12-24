@@ -92,7 +92,9 @@ def load_model(device):
     if device == 'cuda':
         enable_cuda_dlls()
     from faster_whisper import WhisperModel
-    return WhisperModel('large-v3', device=device,
+    # модель (3 ГБ) держим рядом со сборкой: кэш на C: чистят, и она качалась заново
+    root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '.build', 'models')
+    return WhisperModel('large-v3', device=device, download_root=root,
                         compute_type='float16' if device == 'cuda' else 'int8')
 
 

@@ -235,6 +235,15 @@ def anchor_positions(en_paras, en_sections, images):
     return out
 
 
+def lang_anchors(images, en_ref, paras, sections, lang):
+    """Привязки фото для языка: (позиции, разделов, абзацев). Обычно — английские; если перевод не один
+    к одному, у фото могут быть свои фразы на этом языке (manifest: at_<язык>) — тогда по ним."""
+    key = 'at_' + lang
+    if not all(key in im for im in images):
+        return en_ref
+    return anchor_positions(paras, sections, [dict(at=im[key]) for im in images]), max(sections) + 1, len(paras)
+
+
 def place_slides(images, anchors, aligned, sections, n_sec_en, n_en, lang, names):
     """aligned — все абзацы языка (с флагом spoken), sections — их разделы.
 
@@ -293,11 +302,12 @@ def place_slides(images, anchors, aligned, sections, n_sec_en, n_en, lang, names
 
 # --------------------------------------------------------------- медиафайлы --
 
-def save_webp(src, dst, box, q):
-    """Исходника нет (папку очистили после прошлой сборки) — оставляем готовый WebP."""
+def save_webp(src, dst, box, q, fresh):
+    """Исходника нет (папку очистили после прошлой сборки) — оставляем готовый WebP. Точки нет в этой
+    партии (fresh=False) — тоже: фото с тем же именем в папке («Inner courtyard.jpeg») — чужое."""
     from PIL import Image, ImageOps
     have_src = os.path.exists(src)
-    if os.path.exists(dst) and (not have_src or os.path.getmtime(dst) >= os.path.getmtime(src)):
+    if os.path.exists(dst) and (not have_src or not fresh or os.path.getmtime(dst) >= os.path.getmtime(src)):
         with Image.open(dst) as im:
             return im.size
     if not have_src:
@@ -401,17 +411,18 @@ def main():
     for pid in man['route']:
         mp = man['places'][pid]
         # фото
+        fresh = any(p == pid for p, _ in found)
         names = {}
         order = [mp['hero']] + [im['file'] for im in mp['images']]
         for f in order:
             if f in names:
                 continue
             name = '%s-%02d.webp' % (pid, len(names) + 1)
-            w, h = save_webp(os.path.join(args.src, f), os.path.join(dirs['images'], name), VIEW, Q_VIEW)
+            w, h = save_webp(os.path.join(args.src, f), os.path.join(dirs['images'], name), VIEW, Q_VIEW, fresh)
             names[f] = (name, w, h)
             expected.add('images/' + name)
         thumb = names[mp['hero']][0]
-        save_webp(os.path.join(args.src, mp['hero']), os.path.join(dirs['thumbs'], thumb), THUMB, Q_THUMB)
+        save_webp(os.path.join(args.src, mp['hero']), os.path.join(dirs['thumbs'], thumb), THUMB, Q_THUMB, fresh)
         expected.add('thumbs/' + thumb)
 
         en_src = found.get((pid, 'en'), {})
@@ -478,7 +489,11 @@ def main():
             r = align(paras, tr, lang)
             aligned = r['paragraphs']
             sec_of = [secs[q['index']] for q in aligned]
-            slides = place_slides(mp['images'], anchors, aligned, sec_of, n_sec_en, len(en_paras), lang, names)
+            anc, n_sec, n_par = lang_anchors(mp['images'], (anchors, n_sec_en, len(en_paras)), paras, secs, lang)
+            slides = place_slides(mp['images'], anc, aligned, sec_of, n_sec, n_par, lang, names)
+            if len(slides) < len(mp['images']):
+                row['notes'].append('фото без места: фраза-привязка (at) не найдена у %d' % (
+                    len(mp['images']) - len(slides)))
             kept = [q for q in aligned if q['spoken']]
             dropped = [q for q in aligned if not q['spoken']]
             if dropped:

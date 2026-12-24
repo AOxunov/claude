@@ -154,14 +154,22 @@ def _canva_rtl_lines(reader, page_no):
 
 # ----------------------------------------------------------------- Skia, ar --
 
-def _vocab(path):
-    """Слова документа по pypdf (буквы верные, порядок прогонов — нет)."""
+def _pypdf_lines(path):
+    """Строки страниц по pypdf (буквы верные, порядок прогонов — нет)."""
     from pypdf import PdfReader
-    words = set()
-    for p in PdfReader(path).pages:
-        for w in re.findall(r'[؀-ۿ]+', unicodedata.normalize('NFKC', p.extract_text() or '')):
-            words.add(w)
-    return words
+    return [unicodedata.normalize('NFKC', p.extract_text() or '').split('\n') for p in PdfReader(path).pages]
+
+
+def _heal(t, vocab, twins):
+    """PyMuPDF теряет букву под огласовкой и алиф в «لا» («سقالات» -> «سقالت»).
+    Слово, которого pypdf не видел, берём из той же строки pypdf — если остальные слова в ней совпали."""
+    a = t.split()
+    bad = {i for i, w in enumerate(a) if set(re.findall(r'[؀-ۿ]+', w)) - vocab}
+    for b in (x.split() for x in twins) if bad and len(bad) < len(a) else ():
+        if len(b) == len(a) and all(i in bad or a[i] == b[i] for i in range(len(a))):
+            # непечатный знак — огласовка, которую не разобрал уже pypdf: там верно наше слово
+            return ' '.join(w if i in bad and w.isprintable() else a[i] for i, w in enumerate(b))
+    return t
 
 
 def _fix_lamalef(word, vocab):
@@ -181,7 +189,7 @@ def _fix_lamalef(word, vocab):
     return word
 
 
-def _skia_rtl_lines(page, vocab):
+def _skia_rtl_lines(page, vocab, twins):
     """Строки по знакам PyMuPDF: режем на куски по пробелам и разрывам в
     позициях, куски раскладываем справа налево (цифры внутри куска — как есть)."""
     # без синтетических пробелов: у букв с огласовкой PyMuPDF видит «разрыв»
@@ -236,7 +244,9 @@ def _skia_rtl_lines(page, vocab):
             if cur and not solo:
                 p = cur[-1]
                 gap = min(abs(ch['x1'] - p['x0']), abs(ch['x0'] - p['x1']), abs(ch['x0'] - p['x0']))
-                if gap > 0.6 * ch['size']:
+                # буква рядом с цифрой — смена направления: «1566 و1567», а не «و1566 1567»
+                turn = bool(ARABIC.match(ch['c'])) != bool(ARABIC.match(p['c']))
+                if turn or gap > 0.6 * ch['size']:
                     toks.append(cur)
                     cur = []
             if solo:
@@ -252,9 +262,10 @@ def _skia_rtl_lines(page, vocab):
         toks.sort(key=lambda tk: -(min(c['x0'] for c in tk) + max(c['x1'] for c in tk)) / 2)
         t = ''.join(''.join(c['c'] for c in tk) for tk in toks)
         t = re.sub(r'[؀-ۿ]+', lambda m: _fix_lamalef(m.group(0), vocab), t)
-        t = _space_punct(re.sub(r'\s+', ' ', t).strip())
+        t = unicodedata.normalize('NFKC', _space_punct(re.sub(r'\s+', ' ', t).strip()))
         size = max(c['size'] for c in chars) if chars else 12.0
-        out.append(dict(t=unicodedata.normalize('NFKC', t), y0=key, size=size))
+        t = _heal(t, vocab, twins)
+        out.append(dict(t=t, y0=key, size=size, junk=_rtl_junk(t)))
     return out
 
 
@@ -291,7 +302,8 @@ def _continues(prev, nxt):
     """Абзац, оборванный переносом страницы, продолжается на следующей?"""
     if TERMINAL.search(prev):
         return False
-    if re.search(r'[,、，،;—–-]\s*$', prev) or CJK.search(prev[-1:]):
+    # в арабском, как в китайском и японском, нет строчных букв — смотрим только на точку
+    if re.search(r'[,、，،;—–-]\s*$', prev) or CJK.search(prev[-1:]) or ARABIC.search(prev[-1:]):
         return True
     c = nxt[:1]
     return c.isalpha() and c.islower()
@@ -301,6 +313,9 @@ def _join(a, b):
     if not a:
         return b
     if CJK.search(a[-1:]) or CJK.search(b[:1]):
+        return a + b
+    # строка кончилась на дефисе внутри слова: «asta-» + «sekin»; у «Trink- und …» пробел свой
+    if re.search(r'\w[-–]$', a) and re.match(r'(?!(und|oder|and|or|и|или)\b)\w', b):
         return a + b
     return a + ' ' + b
 
@@ -327,13 +342,14 @@ def parse(path, lang):
         from pypdf import PdfReader
         reader = PdfReader(path)
     elif mode == 'skia':
-        vocab = _vocab(path)
+        twins = _pypdf_lines(path)
+        vocab = {w for ls in twins for l in ls for w in re.findall(r'[؀-ۿ]+', l)}
 
     for pno, page in enumerate(doc):
         if mode == 'canva':
             lines = _canva_rtl_lines(reader, pno)
         elif mode == 'skia':
-            lines = _skia_rtl_lines(page, vocab)
+            lines = _skia_rtl_lines(page, vocab, twins[pno])
         else:
             lines = _lines(page)
 
@@ -387,8 +403,10 @@ def parse(path, lang):
                 else:
                     paras.append(carry)
                 carry = None
-            # шаг строки внутри абзаца ~1.3-1.4 кегля, между абзацами ~2.3
-            if prev is not None and (ln['y0'] - prev['y0']) > 1.7 * max(ln['size'], prev['size']):
+            # шаг строки внутри абзаца ~1.3-1.4 кегля, между абзацами ~2.3; арабская строка с танвином
+            # сидит выше, и возле неё оба шага ~1.9 — тогда решает конец предыдущей строки
+            gap = (ln['y0'] - prev['y0']) / max(ln['size'], prev['size']) if prev is not None else 0
+            if gap > 2.0 or (gap > 1.7 and not _continues(para, t)):
                 if para:
                     paras.append((sec, para))
                 para = ''

@@ -23,6 +23,10 @@ PLACES = [
     ('bahauddin-naqshband', ['naqshband']),
     ('bolo-hauz',         ['bolo', 'hauz']),
     ('sitorai-mohi-hosa', ['sitorai']),
+    ('chashma-ayub',      ['chashma']),
+    # «Kosh Madraseh Arabic.wav» — опечатка в имени, поэтому только «kosh»
+    ('kosh-madrasah',     ['kosh']),
+    ('zindan',            ['zindan']),
 ]
 
 # код языка -> слова, которыми язык встречается в именах файлов

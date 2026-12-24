@@ -15,8 +15,11 @@
  ],
  "route": [
   "samanid-mausoleum",
+  "chashma-ayub",
+  "kosh-madrasah",
   "bolo-hauz",
   "ark",
+  "zindan",
   "kalyan-minaret",
   "ulugbek-abdulaziz",
   "lyabi-hauz",
@@ -34,6 +37,18 @@
    [
     133.0,
     170.0
+   ]
+  ],
+  "zindan.de": [
+   [
+    20.0,
+    37.5
+   ]
+  ],
+  "zindan.uz": [
+   [
+    219.3,
+    233.4
    ]
   ]
  },
@@ -891,6 +906,293 @@
      "at": "After Uzbekistan became independent"
     }
    ]
+  },
+  "chashma-ayub": {
+   "title": {
+    "uz": "Chashmai Ayub maqbarasi",
+    "ru": "Мавзолей Чашма-Аюб",
+    "en": "Chashma-Ayub Mausoleum",
+    "ar": "ضريح چشمه أيوب",
+    "zh": "恰什马·阿尤布陵墓",
+    "ja": "チャシュマ・アユブ霊廟",
+    "de": "Mausoleum Tschaschma-Ajub",
+    "fr": "Mausolée Tchachma-Ayoub",
+    "it": "Mausoleo di Chashma-Ayub",
+    "es": "Mausoleo de Chashma-Ayub"
+   },
+   "hero": "Chashma-Ayub_maqbarasi.jpg",
+   "replaces": "chasm-ayub",
+   "hide_langs": [],
+   "images": [
+    {
+     "file": "Chashma-Ayub_maqbarasi.jpg",
+     "at": "Stop for a moment and look at the building",
+     "at_uz": "Ro‘parangizdagi binoga qarang."
+    },
+    {
+     "file": "Dome_of_Chashma-Ayub_Mausoleum.jpg",
+     "at": "A tall, pointed, cone-shaped dome",
+     "at_uz": "Bir chetida esa Buxoroda"
+    },
+    {
+     "file": "museum model of masoleum.jpeg",
+     "at": "Imagine this land long ago.",
+     "at_uz": "Bu yerni qadim zamonlarda"
+    },
+    {
+     "file": "Chashma-Ayub facade.JPG",
+     "at": "The building you see grew up around that spring",
+     "at_uz": "Bino o‘sha buloq atrofida"
+    },
+    {
+     "file": "Dome_of_Chashma-Ayub_Mausoleum.jpg",
+     "at": "But the most striking part",
+     "at_uz": "Konussimon gumbaz esa taxminan"
+    },
+    {
+     "file": "Chashma-Ayub_Mausoleum_outside_view_3_detail.JPG",
+     "at": "Over the next five hundred years",
+     "at_uz": "Keyingi besh yuz yil davomida"
+    },
+    {
+     "file": "Chashma-Ayub_maqbarasi.jpg",
+     "at": "New rooms were added.",
+     "at_uz": "Yangi xonalar, yangi gumbazlar"
+    },
+    {
+     "file": "Tomb and praying space.jpeg",
+     "at": "Inside, there are old gravestones",
+     "at_uz": "Ichkarida qadimiy qabr toshlari"
+    },
+    {
+     "file": "Interior dome.jpeg",
+     "at": "Now step inside.",
+     "at_uz": "Endi ichkariga kiring."
+    },
+    {
+     "file": "The water Museum.jpeg",
+     "at": "Today, Chashma-Ayub is also home to a museum",
+     "at_uz": "Bugun bu yerda Buxoroda suv tarixiga"
+    },
+    {
+     "file": "the sacred well.jpg",
+     "at": "The exhibits tell the story of canals",
+     "at_uz": "Ko‘rgazmalar kanallar"
+    },
+    {
+     "file": "Aral Sea.jpeg",
+     "at": "They also tell a more painful story",
+     "at_uz": "Ular Orol dengizining"
+    },
+    {
+     "file": "Chashma-Ayub facade.JPG",
+     "at": "Before you leave, step outside again",
+     "at_uz": "Ketishdan oldin konussimon gumbazga"
+    },
+    {
+     "file": "Dome_of_Chashma-Ayub_Mausoleum.jpg",
+     "at": "So take one last look at the brick tent",
+     "at_uz": "Buloq ustidagi g‘isht chodirga"
+    }
+   ]
+  },
+  "kosh-madrasah": {
+   "title": {
+    "uz": "Qo‘sh madrasa",
+    "ru": "Кош-медресе",
+    "en": "Kosh Madrasah",
+    "ar": "مدرسة قوش",
+    "zh": "科什经学院",
+    "ja": "コシュ・マドラサ",
+    "de": "Kosch-Medrese",
+    "fr": "Kosh Madrasa",
+    "it": "Kosh Madrasa",
+    "es": "Madrasa Kosh"
+   },
+   "hero": "Kosh Madrasa.jpeg",
+   "hide_langs": [
+    "ar"
+   ],
+   "images": [
+    {
+     "file": "Kosh Madrasa.jpeg",
+     "at": "Stand in the narrow street",
+     "at_uz": "Tor ko‘chada turing"
+    },
+    {
+     "file": "Abdulla Khan facade.jpeg",
+     "at": "The man was Abdullah Khan the Second",
+     "at_uz": "Bu inson shayboniylar sulolasidan"
+    },
+    {
+     "file": "Modari Khan Madrasah.jpeg",
+     "at": "Turn towards the smaller and older",
+     "at_uz": "Ikki madrasaning kichigi"
+    },
+    {
+     "file": "Incription above the enterance.jpeg",
+     "at": "Look up above the entrance.",
+     "at_uz": "Kirish tepasiga qarang"
+    },
+    {
+     "file": "Geometric Mosaic.jpeg",
+     "at": "It is covered in mosaics of coloured brick",
+     "at_uz": "Peshtoq rangli g‘isht mozaikasi"
+    },
+    {
+     "file": "Modari Khan Madrasah.jpeg",
+     "at": "This building has suffered over the centuries.",
+     "at_uz": "Bino zilzilalardan qattiq zarar"
+    },
+    {
+     "file": "Abdulla Khan facade.jpeg",
+     "at": "Now turn around, and face the second madrasah.",
+     "at_uz": "Endi orqaga o‘girilib"
+    },
+    {
+     "file": "Monumental enterance.jpeg",
+     "at": "And this time, the ruler named it after himself.",
+     "at_uz": "Bu safar hukmdor uni"
+    },
+    {
+     "file": "Glazed tilework.jpeg",
+     "at": "The decoration is richer",
+     "at_uz": "Peshtoq balandroq va salobatliroq"
+    },
+    {
+     "file": "Two storey Galleries.jpeg",
+     "at": "Inside, the plan is more complex too.",
+     "at_uz": "Ichkarida tarxi ham murakkabroq"
+    },
+    {
+     "file": "Panoramic view.jpg",
+     "at": "Now step back, and look at both buildings together.",
+     "at_uz": "Endi ikkala binoga birga qarang."
+    },
+    {
+     "file": "Kosh Madrasa.jpeg",
+     "at": "Imagine the street four hundred years ago.",
+     "at_uz": "To‘rt yuz yil avvalgi ko‘chani"
+    },
+    {
+     "file": "Two storey Galleries.jpeg",
+     "at": "Like many old buildings, these madrasahs have needed constant care.",
+     "at_uz": "Bu madrasalar doimiy g‘amxo‘rlikka"
+    },
+    {
+     "file": "Kosh Madrasa.jpeg",
+     "at": "Before you leave, stand once more",
+     "at_uz": "Ketishdan oldin ikki peshtoq"
+    },
+    {
+     "file": "Panoramic view.jpg",
+     "at": "So take one last look at the two portals.",
+     "at_uz": "Ikki peshtoqqa so‘nggi bor"
+    }
+   ]
+  },
+  "zindan": {
+   "title": {
+    "uz": "Zindon",
+    "ru": "Зиндан",
+    "en": "The Zindan",
+    "ar": "الزندان",
+    "zh": "辛丹",
+    "ja": "ジンダン",
+    "de": "Zindan",
+    "fr": "Le Zindan",
+    "it": "Lo Zindan",
+    "es": "El Zindán"
+   },
+   "hero": "zindan exterior.jpeg",
+   "hide_langs": [],
+   "images": [
+    {
+     "file": "zindan exterior.jpeg",
+     "at": "Look at the thick clay walls in front of you.",
+     "at_uz": "Ro‘parangizdagi qalin loy devorlarga"
+    },
+    {
+     "file": "Historical view of zindan.jpeg",
+     "at": "This was the prison of the Emirs of Bukhara.",
+     "at_uz": "Bu Buxoro amirlarining qamoqxonasi"
+    },
+    {
+     "file": "Prison enterance.jpeg",
+     "at": "For around two hundred years",
+     "at_uz": "Taxminan ikki yuz yil davomida"
+    },
+    {
+     "file": "Inner courtyard.jpeg",
+     "at": "Today the Zindan is a small museum",
+     "at_uz": "Bugun Zindon Buxoroda huquq"
+    },
+    {
+     "file": "Debtors cell.jpeg",
+     "at": "Some were for debtors",
+     "at_uz": "Ba’zilari qarzdorlar uchun edi"
+    },
+    {
+     "file": "chains.jpeg",
+     "at": "Look at the heavy wooden doors",
+     "at_uz": "Og‘ir yog‘och eshiklarga"
+    },
+    {
+     "file": "Real Prisoners.jpeg",
+     "at": "Life here was harsh.",
+     "at_uz": "Bu yerda hayot og‘ir edi."
+    },
+    {
+     "file": "underground dungeon.jpeg",
+     "at": "Walk towards it now, and look down through the opening.",
+     "at_uz": "Uning tuynugidan pastga qarang."
+    },
+    {
+     "file": "the pit.jpeg",
+     "at": "It was known as the kanakhona",
+     "at_uz": "U kanaxona deb atalgan."
+    },
+    {
+     "file": "The square outside Ark.jpeg",
+     "at": "Bukhara, ruled by the powerful Emir Nasrullah Khan",
+     "at_uz": "Qudratli Amir Nasrullaxon"
+    },
+    {
+     "file": "underground dungeon.jpeg",
+     "at": "Stoddart was arrested and thrown into the bug pit.",
+     "at_uz": "Stoddart hibsga olinib"
+    },
+    {
+     "file": "the pit.jpeg",
+     "at": "And now there were two men in the dark.",
+     "at_uz": "Ammo u ham hibsga olindi."
+    },
+    {
+     "file": "The square outside Ark.jpeg",
+     "at": "On the seventeenth of June 1842",
+     "at_uz": "1842-yil 17-iyunda"
+    },
+    {
+     "file": "Historical view of zindan.jpeg",
+     "at": "A year later, a determined missionary",
+     "at_uz": "Bir yil o‘tib, missioner"
+    },
+    {
+     "file": "the pit.jpeg",
+     "at": "Before you leave, take a moment to stand quietly beside the pit.",
+     "at_uz": "Ketishdan oldin o‘ra yonida"
+    },
+    {
+     "file": "Prison cell.jpeg",
+     "at": "Debtors, thieves, political prisoners",
+     "at_uz": "Zindon bizga go‘zal gumbaz"
+    },
+    {
+     "file": "zindan exterior.jpeg",
+     "at": "So as you step back into the sunlight",
+     "at_uz": "Chuqur nafas oling."
+    }
+   ]
   }
  },
  "legacy": {
@@ -904,13 +1206,6 @@
     "hero": "002.jpg",
     "seconds": 324.0,
     "photos": 65
-   },
-   {
-    "id": "chasm-ayub",
-    "title": "Chasm Ayub",
-    "hero": "001.jpg",
-    "seconds": 76.4,
-    "photos": 16
    },
    {
     "id": "city-wall-and-the-gates",
@@ -938,6 +1233,7 @@
    "abdul-aziz-khan-madrassah",
    "bahouddin-naqshband",
    "bolo-hauz-mosque",
+   "chasm-ayub",
    "chor-minor-mardassa",
    "lyabi-hauz-ensemble",
    "magoki-attori-mosque",
@@ -953,6 +1249,8 @@
   "b4ypmbfZdmFOLsskQe7mtyJhDtMHmsgq68A3VCBkaM8eTjqYilk3WyOdhPlm7g1.jpeg",
   "interior.jpeg",
   "Nadir Divan Begi Madrasa.jpeg",
-  "xe_aEAvqmc9_pi9gVuAwDjtTU7j6lbYkQdtLpnv3ZNNYH25_O2VMabzhFCYeDY9tZb5S1AGCK.jpeg"
+  "xe_aEAvqmc9_pi9gVuAwDjtTU7j6lbYkQdtLpnv3ZNNYH25_O2VMabzhFCYeDY9tZb5S1AGCK.jpeg",
+  "Floral tiles.jpeg — из папки Кош-медресе, но это медресе Абдулазиз-хана",
+  "Domed lecture hall.jpeg — из папки Кош-медресе, но это медресе Абдулазиз-хана"
  ]
 }
