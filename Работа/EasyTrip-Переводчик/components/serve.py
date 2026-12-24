@@ -220,10 +220,11 @@ class Handler(SimpleHTTPRequestHandler):
         fid = secrets.token_hex(12)
         with open(os.path.join(STATE['files'], fid + '.' + ext), 'wb') as f:
             f.write(data)
+        # state = 0 — как у хранилища на сервере: свежая загрузка не прикреплена к записи
         with LOCK:
             emu_tr.ms("""insert into project.files (id, category_id, content_type, created_at, extension, name, path,
                                    size, state, version, save_mode, created_by)
-values ('%s', 8, '%s', localtimestamp, '%s', 'voice.%s', '%s%s.%s', %d, 1, 1, 'SYSTEM_SERVER', '%s');"""
+values ('%s', 8, '%s', localtimestamp, '%s', 'voice.%s', '%s%s.%s', %d, 0, 1, 'SYSTEM_SERVER', '%s');"""
                       % (fid, ct, ext, ext, VOICE_DIR, fid, ext, len(data), user))
         print('  upload %s.%s %d байт (%s)' % (fid, ext, len(data), ct), flush=True)
         return self.send_json(200, {'id': fid, 'name': 'voice.' + ext, 'extension': ext, 'size': len(data)})

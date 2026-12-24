@@ -230,7 +230,8 @@ def last_error_id():
     return int(ms('select coalesce(max(id), 0) from project.ti_translator_errors;'))
 
 
-def voice_file(fid, user, ext='webm', size=48000, path=None, state=1):
+# Хранилище на сервере создаёт загрузку с state = 0 (в 1 файл переводит платформа позже)
+def voice_file(fid, user, ext='webm', size=48000, path=None, state=0):
     ms("""insert into project.files (id, category_id, content_type, created_at, extension, name, path, size, state,
                                   version, save_mode, created_by)
 values ('%s', 8, 'audio/webm', localtimestamp, '%s', 'voice.%s', '%s', %d, %d, 1, 'SYSTEM_SERVER', '%s');"""
@@ -247,6 +248,9 @@ def scenario(live):
     check(eps[('POST', A + 'translate')]['tx'] is False and eps[('POST', A + 'stt')]['tx'] is False
           and eps[('POST', A + 'like')]['tx'] is True, 'транзакция: translate и stt — нет (счётчик лимита не откатится), like — да')
 
+    check(ms("select value from project.ti_translator_settings where code = 'mymemory_query';") == 'raw',
+          '04: mymemory_query = raw (на сервере платформа кодирует адрес сама)')
+    setting('mymemory_query', 'auto')
     setting('rsvoice_api_key', KEY)
     setting('mymemory_email', 'emu@example.com')
 
@@ -449,10 +453,10 @@ def scenario(live):
 
     print('== распознавание речи')
     voice_file('8a81819bemu0000000000001', T1)
-    voice_file('8a81819bemu0000000000002', T2)
-    voice_file('8a81819bemu0000000000003', T1, ext='jpg')
-    voice_file('8a81819bemu0000000000004', T1, path='/srv/platon/backend/resource/media/images/places/8a81819bemu0000000000004.webm')
-    voice_file('8a81819bemu0000000000005', T1, size=2000000)
+    voice_file('8a81819bemu0000000000002', T2, state=1)
+    voice_file('8a81819bemu0000000000003', T1, ext='jpg', state=1)
+    voice_file('8a81819bemu0000000000004', T1, path='/srv/platon/backend/resource/media/images/places/8a81819bemu0000000000004.webm', state=1)
+    voice_file('8a81819bemu0000000000005', T1, size=2000000, state=1)
     voice_file('8a81819bemu0000000000006', T1)
     voice_file('8a81819bemu0000000000007', T1)
     voice_file('8a81819bemu0000000000008', T1, ext='m4a')
@@ -462,6 +466,11 @@ def scenario(live):
 
     def state(fid):
         return ms("select state from project.files where id = '%s';" % fid)
+
+    def log(fid):
+        # журнал распознаваний: итог|секунды|завершено; пусто — записи в журнале нет
+        return ms("select coalesce(reason, '') || '|' || seconds || '|' || (finished_at is not null) "
+                  "from project.ti_translator_stt_log where file_id = '%s';" % fid)
 
     for fid, lang, user, reason, label in (
             ('8a81819bemu0000000000001', 'uz', None, 'NO_USER', 'без пользователя'),
@@ -475,11 +484,12 @@ def scenario(live):
         check(err is None and b == {'reason': reason} and not CALLS, 'stt, %s — %s, rs-voice не вызывали' % (label, reason), (b, err, CALLS))
     check(state('8a81819bemu0000000000002') == '1' and state('8a81819bemu0000000000003') == '1'
           and state('8a81819bemu0000000000004') == '1', 'чужую запись, картинку и файл не из папки записей не скрыли')
-    check(state('8a81819bemu0000000000005') == '0', 'слишком большую свою запись скрыли')
+    check(state('8a81819bemu0000000000005') == '0', 'слишком большую свою запись (state 1) скрыли')
+    check(ms('select count(*) from project.ti_translator_stt_log;') == '0', 'отказы до распознавания журнал не трогают')
 
     setting('rsvoice_api_key', None)
     b, err = stt('8a81819bemu0000000000006')
-    check(err is None and b == {'reason': 'STT_OFF'} and state('8a81819bemu0000000000006') == '0', 'без ключа — STT_OFF, запись скрыта', b)
+    check(err is None and b == {'reason': 'STT_OFF'} and log('8a81819bemu0000000000006') == '', 'без ключа — STT_OFF, в журнал не попала', b)
     p, _ = call('GET', A + 'phrases')
     check(p['stt'] is False and p['tts'] is False, 'без ключа phrases: stt и tts — false', p and {k: p[k] for k in ('stt', 'tts')})
     setting('rsvoice_api_key', KEY)
@@ -503,25 +513,33 @@ def scenario(live):
           and post['headers']['Content-Type'] == 'application/x-www-form-urlencoded'
           and form.get('audio_url') == 'https%3A%2F%2Feasy-trip.com%2Ffile%2Fapi%2Fv1%2Fpublic%2Fdownload%2F8a81819bemu0000000000001'
           and form.get('language') == 'uz', 'stt: форма audio_url + language, ссылка на открытое скачивание', post)
-    check(state('8a81819bemu0000000000001') == '0', 'после распознавания запись скрыта (state 0)')
+    check(log('8a81819bemu0000000000001') == '|3.2|true', 'свежая запись (state 0) распознана, в журнале: итог пуст, 3.2 с',
+          log('8a81819bemu0000000000001'))
     check(ms("select seconds from project.ti_translator_usage where user_id = '%s' and kind = 'stt';" % T1) == '3.2',
           'секунды речи учтены: 3.2')
     b, err = stt('8a81819bemu0000000000001')
-    check(err is None and b == {'reason': 'STT_FILE'}, 'та же запись второй раз — STT_FILE', b)
+    check(err is None and b == {'reason': 'STT_FILE'} and not CALLS and log('8a81819bemu0000000000001') == '|3.2|true',
+          'та же запись второй раз — STT_FILE, rs-voice не звали, журнал не перезаписан', b)
+    voice_file('8a81819bemu0000000000015', T2, state=1)   # T2: у T1 и так 6 распознаваний в минуту
+    b, err = stt('8a81819bemu0000000000015', user=T2)
+    check(err is None and b.get('text') and state('8a81819bemu0000000000015') == '0',
+          'своя запись со state 1 тоже распознаётся и получает state 0', b)
 
     voice_file('8a81819bemu0000000000009', T1)
     voice_file('8a81819bemu0000000000010', T1)
     voice_file('8a81819bemu0000000000011', T1)
     mark = last_error_id()
     b, err = stt('8a81819bemu0000000000009', stt='empty')
-    check(err is None and b == {'reason': 'STT_EMPTY'} and state('8a81819bemu0000000000009') == '0', 'тишина — STT_EMPTY, запись скрыта', b)
+    check(err is None and b == {'reason': 'STT_EMPTY'} and log('8a81819bemu0000000000009').startswith('STT_EMPTY|'),
+          'тишина — STT_EMPTY, итог в журнале', (b, log('8a81819bemu0000000000009')))
     b, err = stt('8a81819bemu0000000000010', stt='null')
     check(err is None and b == {'reason': 'STT_FAILED'} and errors_since(mark) == 'rsvoice'
-          and state('8a81819bemu0000000000010') == '0', 'rs-voice пустой ответ — STT_FAILED, сбой записан', b)
+          and log('8a81819bemu0000000000010') == 'STT_FAILED|0.0|true', 'rs-voice пустой ответ — STT_FAILED, сбой записан', b)
     b, err = stt('8a81819bemu0000000000011', stt='processing')
     check(err is None and b == {'reason': 'STT_FAILED'}, 'долгая обработка (202, job) — STT_FAILED', b)
     b, err = stt('8a81819bemu0000000000008', 'en', stt='throw')
-    check(err is None and b == {'reason': 'STT_FAILED'} and state('8a81819bemu0000000000008') == '0', 'исключение — STT_FAILED, m4a тоже скрыт', b)
+    check(err is None and b == {'reason': 'STT_FAILED'} and log('8a81819bemu0000000000008') == 'STT_FAILED|0.0|true',
+          'исключение — STT_FAILED, m4a тоже в журнале', b)
 
     voice_file('8a81819bemu0000000000012', T1)
     setting('stt_user_seconds_per_day', '3')
