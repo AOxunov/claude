@@ -221,6 +221,8 @@ def align(paragraphs, transcript, lang):
     rate = span_t / float(sum(len(x) for x in A) or 1)
     for q in paras:
         dur = q['end'] - q['start']
+        if not any(w[1] < q['end'] - 0.05 and w[2] > q['start'] + 0.05 for w in at):
+            dur -= 0.5      # здесь тишина: обычная пауза между фразами — ещё не место для короткой фразы
         q['spoken'] = q['heard'] >= 0.25 or dur >= 0.5 * q['chars'] * rate
     # конец абзаца = начало следующего, чтобы не было «пустых» пауз
     for a, b in zip(paras, paras[1:]):

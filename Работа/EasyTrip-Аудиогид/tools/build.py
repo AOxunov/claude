@@ -115,18 +115,30 @@ def load_script(place, lang, pdf, cache_dir):
     return d
 
 
-# Арабские PDF (Skia) отдают «لًا» на конце слова (лам, фатхатан, алиф) задом
-# наперёд — «اًل»: «قليلًا» -> «قلياًل». Чиним после разбора, а не в scripts.py:
-# так правка доходит и до разборов из кэша (у старых точек PDF уже нет).
-_ALEF, _FATHATAN, _LAM = chr(0x627), chr(0x64B), chr(0x644)
-AR_TANWEEN_LAM = re.compile(_ALEF + _FATHATAN + _LAM + r'(?=[\s.,!?:;"\')\]' + chr(0x60C) + chr(0x61B)
-                            + chr(0x61F) + '»”]|$)')
+# Следы извлечения из PDF. Чиним после разбора, а не в scripts.py: так правка
+# доходит и до разборов из кэша (у старых точек PDF уже нет).
+_ALEF, _LAM = chr(0x627), chr(0x644)
+PDF_TRACES = [
+    # Skia отдаёт «لا» с танвином или шаддой на конце слова задом наперёд:
+    # «قليلًا» -> «قلياًل», «ألّا» -> «أاّل»
+    (re.compile(_ALEF + '([' + chr(0x64B) + chr(0x651) + ']+)' + _LAM + r'(?=[\s.,!?:;"\')\]' + chr(0x60C)
+                + chr(0x61B) + chr(0x61F) + '»”]|$)'), _LAM + r'\1' + _ALEF,
+     'исправлено арабских «لا» с огласовкой (ошибка извлечения из PDF)'),
+    # строка кончилась на дефисе внутри слова: «Пои-» + «Калян»; у «Trink- und …» пробел свой
+    (re.compile(r'(\w[-–]) (?!(?:und|oder|and|or|и|или)\b)(?=\w)'), r'\1',
+     'склеено дефисов на переносе строки'),
+]
 
 
-def fix_arabic(paras):
-    """-> (абзацы, сколько слов исправлено)."""
-    n = sum(len(AR_TANWEEN_LAM.findall(p)) for p in paras)
-    return [AR_TANWEEN_LAM.sub(_LAM + _FATHATAN + _ALEF, p) for p in paras], n
+def fix_pdf_traces(paras):
+    """-> (абзацы, заметки для отчёта)."""
+    notes = []
+    for rx, repl, what in PDF_TRACES:
+        n = sum(len(rx.findall(p)) for p in paras)
+        if n:
+            paras = [rx.sub(repl, p) for p in paras]
+            notes.append('%s: %d' % (what, n))
+    return paras, notes
 
 
 def apply_patches(paras, sections, ops, lang):
@@ -463,12 +475,8 @@ def main():
                 row['status'] = 'нет текста'
                 continue
             row['cached'] = cached or bool(sc.get('cached'))
-            src_paras = sc['paragraphs']
-            if lang == 'ar':
-                src_paras, n_fixed = fix_arabic(src_paras)
-                if n_fixed:
-                    row['notes'].append('исправлено арабских окончаний «اًل» -> «لًا» (ошибка извлечения из PDF): %d'
-                                        % n_fixed)
+            src_paras, fixed = fix_pdf_traces(sc['paragraphs'])
+            row['notes'] += fixed
             paras, secs, done, failed = apply_patches(src_paras, sc['sections'], patches.get(key, []), lang)
             row['notes'] += ['правка: ' + d for d in done]
             row['notes'] += ['правка не применилась: ' + d for d in failed]

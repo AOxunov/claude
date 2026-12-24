@@ -314,9 +314,6 @@ def _join(a, b):
         return b
     if CJK.search(a[-1:]) or CJK.search(b[:1]):
         return a + b
-    # строка кончилась на дефисе внутри слова: «asta-» + «sekin»; у «Trink- und …» пробел свой
-    if re.search(r'\w[-–]$', a) and re.match(r'(?!(und|oder|and|or|и|или)\b)\w', b):
-        return a + b
     return a + ' ' + b
 
 

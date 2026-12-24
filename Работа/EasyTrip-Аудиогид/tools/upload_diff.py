@@ -6,6 +6,8 @@ r"""Что догрузить на сервер после сборки: тол�
 отличающиеся файлы по тем же подпапкам, что и на сервере:
 
   .build/upload-<дата>/audio-gid-v2/{audio,images,thumbs,data}/...
+  .build/upload-<дата>/удалить-на-сервере.txt   (изменившиеся: файл-менеджер
+                                      не заменяет файл с тем же именем)
   .build/audio-gid-v2-<дата>.zip      (то же одним архивом)
 
 Файлы, которые есть на сервере, но выпали из сборки, только перечисляет —
@@ -73,6 +75,10 @@ def main():
     changed = sorted(r for r in cur if r in old and cur[r] != old[r])
     gone = sorted(r for r in old if r not in cur)
     todo = new + changed
+    whole_data = len(changed) > 5
+    if whole_data:
+        # искать столько файлов на сервере по одному долго — проще заменить там всю папку data
+        todo += [r for r in cur if r.startswith('data/') and r not in todo]
     if not todo:
         # прошлые папки догрузки не трогаем: из них, может быть, ещё загружают
         print('сравнение с %s: всё %d файлов уже на сервере, загружать нечего' % (
@@ -103,9 +109,13 @@ def main():
             z.write(src, folder + '/' + rel)
             size += os.path.getsize(src)
     os.replace(zpath + '.tmp', zpath)
+    with open(os.path.join(out_root, 'удалить-на-сервере.txt'), 'w', encoding='utf-8') as fh:
+        fh.write(''.join(r + '\n' for r in changed))
 
     print('сравнение с %s: новых %d, изменилось %d, без изменений %d' % (
-        os.path.basename(args.base), len(new), len(changed), len(cur) - len(todo)))
+        os.path.basename(args.base), len(new), len(changed), len(cur) - len(new) - len(changed)))
+    if whole_data:
+        print('  папка data положена целиком: на сервере её можно удалить и загрузить заново')
     for sub in SUBDIRS:
         part = [r for r in todo if r.startswith(sub + '/')]
         if part:
