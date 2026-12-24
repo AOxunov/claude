@@ -4,7 +4,7 @@
   python -I emu_tr.py <emu.py> <папка для временных файлов> [база platon] [база microservice]
   python -I emu_tr.py <emu.py> <папка> [база platon] [база microservice] --live
 
-Базы по умолчанию — pl_tr (platon с P01 и P02) и ms_tr (microservice с 01, 02, 04, 05). Копии
+Базы по умолчанию — pl_tr (platon с P01, P02, P03) и ms_tr (microservice с 01, 02, 04, 05, 06). Копии
 одноразовые: сценарий пишет в microservice историю, счётчики, сбои и файлы-записи.
 
 Модуль годится и для импорта: setup() + call() — так стенд компонента (components/serve.py) ходит в
@@ -12,10 +12,12 @@
 
 http в JS-стадиях подменён (FAKE ниже): MyMemory и rs-voice отвечают по сценарию — как положено,
 квота, пустота (так платформа отдаёт 4xx), исключение. platform = template изображает RestTemplate
-с адресом-строкой: он сам кодирует адрес и превращает наш %XX в %25XX.
+с адресом-строкой: он сам кодирует адрес и превращает наш %XX в %25XX. tts — во что платформа
+превратила mp3 от rs-voice: на сервере это не проверено, поэтому изображаем все варианты.
 --live — в конце один перевод настоящими MyMemory и rs-voice через curl (ключ rs-voice — из
 переменной RSV_KEY, в файлы не пишется).
 """
+import base64
 import json
 import os
 import subprocess
@@ -123,8 +125,35 @@ function rsStt(body, h) {
           text: 'Registon maydoniga qanday borsam bo\u2018ladi?', segments: []};
 }
 
-function curl(argv) {
-  const out = cp.execFileSync('curl', ['-s', '-m', '60'].concat(argv), {encoding: 'utf8', maxBuffer: 1e7});
+// Озвучка: rs-voice отвечает самим файлом. Что увидит стадия, зависит от платформы
+function rsTts(body, h, cb) {
+  const b = FAKE.tts || 'latin1';
+  const bytes = Buffer.from(FAKE.tts_b64, 'base64');
+  const refuse = (code, name) => { if (b !== 'silent') cb(JSON.stringify({error: {code: name, message: 'x'}}), code); return null; };
+  if (/[^ -~]/.test(body)) throw new Error('в теле запроса не только ASCII');
+  if (h['Authorization'] !== 'Bearer ' + FAKE.key) return refuse(401, 'invalid_key');
+  // исключение RestTemplate, который не умеет audio/mpeg: тело лежит внутри, байты Java — со знаком
+  const unknown = Object.assign(new Error('no suitable HttpMessageConverter for content type [audio/mpeg]'),
+                                {getResponseBody: () => Array.from(bytes, x => x > 127 ? x - 256 : x)});
+  switch (b) {
+    case 'latin1': return bytes.toString('latin1');           // символ — байт
+    case 'utf8': return bytes.toString('utf8');               // двоичное прочли как UTF-8: испорчено
+    case 'bytes': return Array.from(bytes, x => x > 127 ? x - 256 : x);
+    case 'thrown': throw unknown;
+    case 'callback': cb(unknown, 200); return null;
+    case 'silent': return null;
+    case 'limit': return refuse(403, 'limit_exceeded');
+    case 'throw': throw new Error('I/O error on POST request: Read timed out');
+    case 'error': return {error: {code: 502, message: 'rs-voice: Bad Gateway'}};
+    case 'json': return {mime: 'audio/mpeg', audio_base64: FAKE.tts_b64};
+    case 'json_string': return JSON.stringify({audio_base64: FAKE.tts_b64});
+    case 'url': return {audio_url: 'https://rs-voice.uz/a/1.mp3'};
+  }
+  throw new Error('нет такого варианта tts: ' + b);
+}
+
+function curl(argv, enc) {
+  const out = cp.execFileSync('curl', ['-s', '-m', '60'].concat(argv), {encoding: enc || 'utf8', maxBuffer: 1e7});
   try { return JSON.parse(out); } catch (e) { return out; }
 }
 function hdr(h) { return [].concat(...Object.keys(h || {}).map(k => ['-H', k + ': ' + h[k]])); }
@@ -138,18 +167,21 @@ const http = {
     const wire = FAKE.platform === 'template' ? templateEncode(url) : url;
     calls.push({m: 'GET', url: wire, headers: h});
     if (wire.startsWith('https://api.mymemory.translated.net/get?')) return mymemory(wire);
+    if (url === 'https://rs-voice.uz/v1/tts/voices')
+      return h['Authorization'] === 'Bearer ' + FAKE.key ? {data: [{id: 'otabek'}]} : null;
     throw new Error('неожиданный GET ' + url);
   },
-  post(url, body, h) {
+  post(url, body, h, cb) {
     if (live(url)) {
       const f = FAKE.work + '/emu_tr_body.txt';
       fs.writeFileSync(f, body, 'utf8');
       calls.push({m: 'POST', url});
-      return curl(['-X', 'POST', url, '--data-binary', '@' + f].concat(hdr(h)));
+      return curl(['-X', 'POST', url, '--data-binary', '@' + f].concat(hdr(h)), /\/tts$/.test(url) ? 'latin1' : 'utf8');
     }
     calls.push({m: 'POST', url, body, headers: h});
     if (url === 'https://rs-voice.uz/v1/translate') return rsTranslate(body, h);
     if (url === 'https://rs-voice.uz/v1/stt/transcribe') return rsStt(body, h);
+    if (url === 'https://rs-voice.uz/v1/tts' || url === 'https://tts.example.workers.dev') return rsTts(body, h, cb);
     throw new Error('неожиданный POST ' + url);
   }
 };
@@ -157,7 +189,10 @@ const http = {
 
 
 def run_node(code, vars_):
-    """Как run_node в emu.py, плюс поддельный http и журнал вызовов."""
+    """Как run_node в emu.py, плюс поддельный http и журнал вызовов. JSON из SQL-стадии платформа
+    отдаёт в JS обёрткой {type, value: строка} — здесь так же (emu.py хранит его разобранным)."""
+    vars_ = {k: {'type': 'jsonb', 'value': json.dumps(v, ensure_ascii=False)} if k in FAKE.get('jsonb', ()) else v
+             for k, v in vars_.items()}
     path = os.path.join(cfg['work'], 'emu_tr_js.js')
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         f.write('const FAKE = %s;\n' % json.dumps(FAKE, ensure_ascii=False))
@@ -213,13 +248,17 @@ T2 = '00000000-0000-4000-8000-00000000e002'
 T3 = '00000000-0000-4000-8000-00000000e003'
 T4 = '00000000-0000-4000-8000-00000000e004'
 A = 'v1/ti/translator/'
+# «mp3»: заголовок ID3 и все значения байтов — длина не кратна трём, чтобы проверить конец base64
+MP3 = base64.b64encode(b'ID3' + bytes([4, 0, 0, 0, 0, 0, 35]) + bytes(range(256)) * 5 + b'\xff\xfb\x90').decode('ascii')
 VOICE_DIR = '/srv/platon/backend/resource/media/images/translator_voice/'
 
 
 def call(method, path, params=None, user=None, **fake):
     FAKE.clear()
-    FAKE.update({'key': KEY, 'platform': 'asis', 'work': cfg['work'].replace('\\', '/')})
+    FAKE.update({'key': KEY, 'platform': 'asis', 'work': cfg['work'].replace('\\', '/'), 'tts_b64': MP3})
     FAKE.update(fake)
+    FAKE['jsonb'] = [s['alias'] for s in eps.get((method, path), {}).get('stages', [])
+                     if s['attributes'].get('sql_result_type') == 'object']
     del CALLS[:]
     body, log, err = emu_call(eps, method, path, params, {'id': user, 'username': 'emu'} if user else {})
     return body, err
@@ -258,11 +297,11 @@ def scenario(live):
     print('эндпоинтов из platon:', len(eps), ' стадий:', sum(len(x['stages']) for x in eps.values()))
     expect = {('GET', A + 'phrases'): (None, 2, 300), ('POST', A + 'translate'): ('bearer', 4, 0),
               ('GET', A + 'history'): ('bearer', 2, 0), ('POST', A + 'like'): ('bearer', 2, 0),
-              ('POST', A + 'stt'): ('bearer', 4, 0)}
+              ('POST', A + 'stt'): ('bearer', 4, 0), ('POST', A + 'tts'): ('bearer', 5, 0)}
     got = {k: (v['auth'], len(v['stages']), v['cache']) for k, v in eps.items()}
-    check(got == expect, 'P01: 5 эндпоинтов, phrases открыт и с кэшем 300 с, остальные bearer', got)
-    check(eps[('POST', A + 'translate')]['tx'] is False and eps[('POST', A + 'stt')]['tx'] is False
-          and eps[('POST', A + 'like')]['tx'] is True, 'транзакция: translate и stt — нет (счётчик лимита не откатится), like — да')
+    check(got == expect, 'P01 и P03: 6 эндпоинтов, phrases открыт и с кэшем 300 с, остальные bearer', got)
+    check(not any(eps[('POST', A + x)]['tx'] for x in ('translate', 'stt', 'tts')) and eps[('POST', A + 'like')]['tx'] is True,
+          'транзакция: translate, stt и tts — нет (счётчик лимита не откатится), like — да')
 
     check(ms("select value from project.ti_translator_settings where code = 'mymemory_query';") == 'raw',
           '04: mymemory_query = raw (на сервере платформа кодирует адрес сама)')
@@ -274,20 +313,22 @@ def scenario(live):
     b, err = call('GET', A + 'phrases')
     cats = (b or {}).get('categories', [])
     check(err is None and b['max_text_length'] == 500
-          and b['voice_max_bytes'] == 1048576 and b['stt'] is True and b['tts'] is False
+          and b['voice_max_bytes'] == 1048576 and b['stt'] is True and b['tts'] is True
           and [c['code'] for c in cats] == ['greeting', 'restaurant', 'taxi', 'hotel', 'shopping', 'sights', 'emergency'],
-          'phrases: 500 символов, запись до 1 МБ, микрофон есть, серверной озвучки нет, 7 разделов', (b, err))
+          'phrases: 500 символов, запись до 1 МБ, микрофон и серверная озвучка есть, 7 разделов', (b, err))
     langs = (b or {}).get('langs', [])
     codes = [x['code'] for x in langs]
     check(len(codes) == 133 and len(set(codes)) == 133 and codes[:4] == ['uz', 'ru', 'en', 'tr'],
           'phrases: 133 языка без повторов, популярные первыми', (len(codes), codes[:6]))
-    check(all(set(x) == {'code', 'name', 'names', 'stt', 'popular'} and x['name']
+    check(all(set(x) == {'code', 'name', 'names', 'stt', 'tts', 'popular'} and x['name']
               and set(x['names']) == {'uz', 'la', 'ru', 'en'} and all(x['names'].values()) for x in langs),
           'у каждого языка самоназвание и названия uz/la/ru/en')
     pop = [x['popular'] for x in langs]
     check(pop.count(True) == 19 and pop == sorted(pop, reverse=True) and codes[19:] == sorted(codes[19:]),
           '19 популярных, дальше остальные по коду')
     check({x['code'] for x in langs if x['stt']} == {'uz', 'ru', 'en', 'fr', 'es', 'it'}, 'голосовой ввод: uz, ru, en, fr, es, it')
+    check({x['code'] for x in langs if x['tts']} == {'uz', 'ru', 'en', 'de', 'es', 'it', 'fr', 'zh'},
+          '06: голос rs-voice есть на uz, ru, en, de, es, it, fr, zh')
     full = set(cats[0]['phrases'][0]['texts']) if cats else set()
     check(sum(len(c['phrases']) for c in cats) == 53 and len(full) == 27 and full <= set(codes)
           and {'uz', 'ru', 'en'} | set(codes[:19]) <= full
@@ -589,10 +630,10 @@ def scenario(live):
     p, _ = call('GET', A + 'phrases')
     check(err is None and b == {'reason': 'STT_OFF'} and p['stt'] is False, 'stt_enabled = false — STT_OFF, микрофон в phrases выключен', b)
     setting('stt_enabled', 'true')
-    setting('tts_enabled', 'true')
-    p, _ = call('GET', A + 'phrases')
-    check(p['tts'] is True, 'tts_enabled = true при ключе — phrases tts: true')
     setting('tts_enabled', 'false')
+    p, _ = call('GET', A + 'phrases')
+    check(p['tts'] is False and p['stt'] is True, 'tts_enabled = false — phrases tts: false, микрофон остаётся')
+    setting('tts_enabled', 'true')
 
     b, err = stt('8a81819bemu0000000000001')
     post = CALLS[0] if CALLS else {}
@@ -642,6 +683,90 @@ def scenario(live):
     check(err is None and b == {'reason': 'STT_BUSY'}, 'общий дневной запас секунд кончился — STT_BUSY и у другого', b)
     setting('stt_total_seconds_per_day', '7200')
 
+    print('== озвучка')
+    uz, en = 'Bu joylar juda go‘zal.', 'These places are very beautiful.'
+
+    def tts(text=uz, lang='uz', user=T3, **fake):
+        return call('POST', A + 'tts', {'text': text, 'lang': lang}, user, **fake)
+
+    def tts_errors(mark):
+        return ms("select coalesce(string_agg(detail, ' || ' order by id), '') from project.ti_translator_errors "
+                  "where kind = 'tts' and id > %d;" % mark)
+
+    sound = {'reason': None, 'mime': 'audio/mpeg', 'audio_base64': MP3}
+    setting('tts_per_minute', '1000')
+    for text, lang, user, reason, label in (
+            (uz, 'uz', None, 'NO_USER', 'без входа'),
+            ('Bu yerlar çok güzel', 'tr', T3, 'TTS_LANG', 'турецкий: rs-voice на нём не читает'),
+            (uz, 'xx', T3, 'TTS_LANG', 'такого языка нет'),
+            (uz, None, T3, 'TTS_LANG', 'без языка'),
+            ('  \n ', 'uz', T3, 'EMPTY', 'одни пробелы'),
+            ('a' * 1501, 'uz', T3, 'TOO_LONG', '1501 символ')):
+        b, err = tts(text, lang, user)
+        check(err is None and b == {'reason': reason} and not CALLS, 'tts, %s — %s, rs-voice не вызывали' % (label, reason), (b, err, CALLS))
+    for code, value, back in (('tts_enabled', 'false', 'true'), ('rsvoice_api_key', None, KEY)):
+        setting(code, value)
+        b, err = tts()
+        check(err is None and b == {'reason': 'TTS_OFF'} and not CALLS, 'tts, %s = %s — TTS_OFF' % (code, value), (b, err))
+        setting(code, back)
+
+    mark = last_error_id()
+    for text, lang in ((uz, 'uz'), (en, 'en'), ('Бу жойлар жуда гўзал.', 'uz')):
+        b, err = tts('  ' + text + '\n', lang.upper())
+        sent = json.loads(CALLS[0]['body']) if CALLS else {}
+        check(err is None and b == sound and len(CALLS) == 1 and CALLS[0]['url'] == 'https://rs-voice.uz/v1/tts'
+              and CALLS[0]['headers'] == {'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json'}
+              and sent == {'text': text, 'voice': 'otabek', 'language': lang, 'format': 'mp3'},
+              'tts %s: читает otabek, mp3 дошёл байт в байт' % lang, (err, b and b.get('reason'), CALLS))
+    for variant, label in (('bytes', 'массив байтов Java'), ('thrown', 'исключение с телом внутри'),
+                           ('callback', 'то же через функцию ошибки'), ('json', 'JSON {mime, audio_base64}'),
+                           ('json_string', 'JSON строкой, без mime')):
+        b, err = tts(tts=variant)
+        check(err is None and b == sound, 'платформа отдала: %s — звук целый' % label, (err, str(b)[:200]))
+    b, err = tts(tts='url')
+    check(err is None and b == {'reason': None, 'audio_url': 'https://rs-voice.uz/a/1.mp3'}, 'ссылка на звук — уходит ссылкой', b)
+    b, err = tts(tts_b64=base64.b64encode(b'RIFF' + bytes(200)).decode())
+    check(err is None and b['mime'] == 'audio/wav', 'WAV узнаётся по первым байтам', b)
+    check(tts_errors(mark) == '', 'сбоев не записано', tts_errors(mark))
+
+    for variant, reason, words, label in (
+            ('utf8', 'TTS_BINARY', 'нужен конвертер', 'mp3 прочитан как UTF-8 и испорчен'),
+            ('silent', 'TTS_BINARY', 'нужен конвертер', 'пустой ответ без причины, а ключ рабочий'),
+            ('limit', 'TTS_FAILED', 'код 403, ошибка: {"error":{"code":"limit_exceeded"', 'лимит часов rs-voice кончился'),
+            ('throw', 'TTS_FAILED', 'Read timed out', 'таймаут'),
+            ('error', 'TTS_FAILED', 'Bad Gateway', 'ошибка в JSON')):
+        mark = last_error_id()
+        b, err = tts(tts=variant)
+        d = tts_errors(mark)
+        check(err is None and b == {'reason': reason} and d.startswith(reason + ': ') and words in d and KEY not in d,
+              '%s — %s, причина в журнале' % (label, reason), (err, b, d))
+    setting('rsvoice_api_key', 'wrong')
+    for variant in ('latin1', 'silent'):
+        mark = last_error_id()
+        b, err = tts(tts=variant)
+        check(err is None and b == {'reason': 'TTS_FAILED'} and 'wrong' not in tts_errors(mark),
+              'негодный ключ (%s) — TTS_FAILED, ключа в журнале нет' % variant, (err, b, tts_errors(mark)))
+    setting('rsvoice_api_key', KEY)
+    setting('rsvoice_tts_url', 'https://tts.example.workers.dev')
+    b, err = tts(tts='json')
+    check(err is None and b == sound and CALLS[0]['url'] == 'https://tts.example.workers.dev', 'rsvoice_tts_url — запрос уходит в конвертер', CALLS)
+    setting('rsvoice_tts_url', None)
+
+    setting('tts_per_minute', '2')
+    res = [tts(user=T4)[0]['reason'] for _ in range(3)]
+    check(res == [None, None, 'RATE_MINUTE'], '2 озвучки в минуту: третья — RATE_MINUTE', res)
+    setting('tts_per_minute', '20')
+    setting('tts_per_day', '3')
+    res = [tts(user=T4)[0]['reason'] for _ in range(2)]
+    check(res == [None, 'RATE_DAY'], '3 озвучки в день: четвёртая — RATE_DAY', res)
+    setting('tts_per_day', '200')
+    used = ms("select chars from project.ti_translator_usage where user_id = '%s' and kind = 'tts';" % T4)
+    check(used == str(3 * len(uz)), 'символы озвучки учтены, отказы — нет', used)
+    setting('tts_total_chars_per_day', used)
+    b, err = tts(user=T1)
+    check(err is None and b == {'reason': 'TTS_BUSY'} and not CALLS, 'дневной запас символов на всех кончился — TTS_BUSY', b)
+    setting('tts_total_chars_per_day', '50000')
+
     print('== итог')
     check(ms("select count(*) from project.ti_translator_history where user_id is null or source_text = '';") == '0', 'мусора в истории нет')
     check(ms("select count(*) from project.ti_translator_history where is_liked <> (liked_at is not null);") == '0', 'is_liked и liked_at согласованы')
@@ -665,9 +790,14 @@ def scenario(live):
             print('   rs-voice:', b, err)
             check(err is None and b['reason'] is None and b['provider'] == 'rsvoice', 'rs-voice вживую: ru→uz', b)
             setting('providers', 'mymemory,rsvoice')
+            for text, lang in ((uz, 'uz'), (en, 'en')):
+                b, err = tts(text, lang, T4, live=True, key=key)
+                size = len(base64.b64decode((b or {}).get('audio_base64') or ''))
+                print('   озвучка %s: %s, %d байт' % (lang, {k: v for k, v in (b or {}).items() if k != 'audio_base64'}, size), err)
+                check(err is None and b['reason'] is None and size > 5000, 'rs-voice вживую: озвучка ' + lang)
         setting('rsvoice_api_key', None)
 
-    print('== P01:', 'ВСЁ ПРОШЛО' if ns['fails'] == 0 else 'ОШИБОК: %d' % ns['fails'])
+    print('== P01–P03:', 'ВСЁ ПРОШЛО' if ns['fails'] == 0 else 'ОШИБОК: %d' % ns['fails'])
     return ns['fails']
 
 

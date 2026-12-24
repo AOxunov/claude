@@ -86,7 +86,12 @@
             <option v-for="v in ['ok', 'empty', 'null', 'processing', 'throw']" :key="v" :value="v">{{ v }}</option>
           </select>
         </span>
-        <button :class="{ on: tts }" @click="toggleTts">озвучка сервера: {{ tts ? 'вкл' : 'выкл' }}</button>
+        <span class="grp">озвучка:
+          <select v-model="fake.tts">
+            <option v-for="v in ['ok', 'utf8', 'silent', 'limit', 'throw', 'json', 'url', '404']" :key="v" :value="v">{{ v }}</option>
+          </select>
+          <button :class="{ on: tts }" @click="toggleTts">tts_enabled: {{ tts }}</button>
+        </span>
         <button @click="resetPair" title="Забыть язык, выбранный в переводчике">сброс языка</button>
         <button @click="epoch++">пересоздать</button>
       </div>
@@ -114,7 +119,7 @@
     { id: 'expired', name: 'вход истёк' }
   ];
   var shared = Vue.observable({
-    fake: { mymemory: 'live', rsvoice: 'ok', stt: 'ok' },
+    fake: { mymemory: 'live', rsvoice: 'ok', stt: 'ok', tts: 'ok' },
     toasts: []
   });
   var toastId = 0;

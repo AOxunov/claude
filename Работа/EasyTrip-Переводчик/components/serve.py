@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 r"""
-Стенд переводчика: компонент и те же эндпоинты P01 — через эмулятор стадий (tools/emu_tr.py) на
-локальных копиях баз (pl_tr с P01 и P02, ms_tr с 01, 02, 04, 05). Проверяет связку «компонент ↔ API»
+Стенд переводчика: компонент и те же эндпоинты P01 и P03 — через эмулятор стадий (tools/emu_tr.py) на
+локальных копиях баз (pl_tr с P01, P02, P03, ms_tr с 01, 02, 04, 05, 06). Проверяет связку «компонент ↔ API»
 целиком: имена полей, коды отказа, лайки, страницы истории, загрузку записи.
 
   /api/v1/ti/translator/<имя>                    -> стадии P01; ответ как у платформы: {"data": тело}
@@ -12,9 +12,9 @@ r"""
 
 Токен стенда — uuid пользователя (Authorization: Bearer <uuid>); bearer-эндпоинт без него — 401.
 Любой другой токен — закончившийся вход: 401 на всех эндпоинтах, как на сервере.
-MyMemory — вживую (curl) или подделка, rs-voice и распознавание — подделки из emu_tr.py. Чем
-отвечать, говорит заголовок X-Stand, его ставит панель стенда. Серверную озвучку (её эндпоинта в
-P01 нет) стенд изображает сам: короткий звуковой сигнал в audio_base64.
+MyMemory — вживую (curl) или подделка, rs-voice (перевод, распознавание, озвучка) — подделки из
+emu_tr.py. Чем отвечать, говорит заголовок X-Stand, его ставит панель стенда. Вместо речи озвучка
+стенда — короткий звуковой сигнал. tts = 404 — эндпоинта озвучки нет, как на сервере до P03.
 
 Пишет только в копию ms_tr: история, счётчики, сбои, файлы, настройки rsvoice_api_key (подделка
 test-key), mymemory_email (пусто), stt_enabled, tts_enabled.
@@ -53,7 +53,7 @@ VOICE_DIR = '/srv/platon/backend/resource/media/images/translator_voice/'
 ALLOWED = ('webm', 'ogg', 'oga', 'opus', 'm4a', 'mp4', 'aac', 'wav', 'mp3')     # как у категории в P01
 MAX_BYTES = 1024 * 1024                                                         # max_size 1024 КБ
 LOCK = threading.Lock()          # эмулятор не потокобезопасен: один вызов эндпоинта за раз
-STATE = {'tts': False, 'files': '', 'beep': ''}
+STATE = {'tts': True, 'files': '', 'beep': ''}
 USERS = (('00000000-0000-4000-8000-0000000051a1', 'Пользователь 1'),
          ('00000000-0000-4000-8000-0000000051a2', 'Пользователь 2'))
 
@@ -132,6 +132,9 @@ class Handler(SimpleHTTPRequestHandler):
             out['rsvoice'] = f['rsvoice']
         if f.get('stt') in ('ok', 'empty', 'null', 'processing', 'throw'):
             out['stt'] = f['stt']
+        out['tts_b64'] = STATE['beep']
+        if f.get('tts') in ('utf8', 'silent', 'limit', 'throw', 'json', 'url', '404'):
+            out['tts'] = f['tts']
         return out
 
     # ---------- маршруты ----------
@@ -168,10 +171,9 @@ class Handler(SimpleHTTPRequestHandler):
     # ---------- эндпоинты P01 ----------
     def api(self, method, name, params):
         path = 'v1/ti/translator/' + name
-        if method == 'POST' and name == 'tts' and STATE['tts']:
-            return self.tts(params)
         ep = emu_tr.eps.get((method, path))
-        if not ep:
+        fake = self.fake()
+        if not ep or (name == 'tts' and fake.get('tts') == '404'):
             return self.send_json(404, {'message': 'Endpoint not found: %s %s' % (method, path)})
         user = self.user()
         # Как на сервере: негодный токен — 401 даже на открытом эндпоинте
@@ -180,20 +182,12 @@ class Handler(SimpleHTTPRequestHandler):
         if ep['auth'] == 'bearer' and not user:
             return self.send_json(401, {'message': 'Unauthorized'})
         with LOCK:
-            body, err = emu_tr.call(method, path, params, user, **self.fake())
+            body, err = emu_tr.call(method, path, params, user, **fake)
         if err:
             print('  500 %s %s: %s' % (method, path, err), flush=True)
             return self.send_json(500, {'message': err})
         print('  %s %s -> %s' % (method, path, json.dumps(body, ensure_ascii=False)[:160]), flush=True)
         return self.send_json(200, {'data': body})
-
-    # Как будет у эндпоинта озвучки: {reason, mime, audio_base64}
-    def tts(self, params):
-        if not self.user():
-            return self.send_json(401, {'message': 'Unauthorized'})
-        if not str(params.get('text') or '').strip():
-            return self.send_json(200, {'data': {'reason': 'EMPTY'}})
-        return self.send_json(200, {'data': {'reason': None, 'mime': 'audio/wav', 'audio_base64': STATE['beep']}})
 
     # ---------- файловое хранилище ----------
     def upload(self, body):
@@ -270,7 +264,7 @@ def main():
     emu_tr.setting('rsvoice_api_key', emu_tr.KEY)       # подделка: rs-voice на стенде поддельный
     emu_tr.setting('mymemory_email', None)
     emu_tr.setting('stt_enabled', 'true')
-    emu_tr.setting('tts_enabled', 'false')
+    emu_tr.setting('tts_enabled', 'true')
     print('эндпоинтов P01: %d, базы %s / %s, файлы: %s' % (len(emu_tr.eps), a.pl, a.ms, STATE['files']))
     print('http://127.0.0.1:%d/' % a.port, flush=True)
     ThreadingHTTPServer(('127.0.0.1', a.port), Handler).serve_forever()

@@ -36,6 +36,7 @@
         noReadyGuest: 'Бу тилда тайёр иборалар йў\u049b. Тизимга кирсангиз, иборани босиб таржима \u049bилишингиз мумкин.',
         noVoice: 'Браузерингизда бу тил учун овоз йў\u049b',
         speakFailed: 'Овоз чи\u049bариб бўлмади',
+        speakLogin: 'Тинглаш учун тизимга киринг', speakDown: 'Овозли ў\u049bиш ва\u049bтинча ишламаяпти',
         copyFailed: 'Нусха олиб бўлмади',
         micDenied: 'Микрофонга рухсат берилмаган', micNone: 'Микрофон топилмади',
         FAILED: 'Таржима \u049bилиб бўлмади. Бироздан сўнг \u049bайта уриниб кўринг.',
@@ -76,6 +77,7 @@
         noReadyGuest: 'Bu tilda tayyor iboralar yo‘q. Tizimga kirsangiz, iborani bosib tarjima qilishingiz mumkin.',
         noVoice: 'Brauzeringizda bu til uchun ovoz yo‘q',
         speakFailed: 'Ovoz chiqarib bo‘lmadi',
+        speakLogin: 'Tinglash uchun tizimga kiring', speakDown: 'Ovozli o‘qish vaqtincha ishlamayapti',
         copyFailed: 'Nusxa olib bo‘lmadi',
         micDenied: 'Mikrofonga ruxsat berilmagan', micNone: 'Mikrofon topilmadi',
         FAILED: 'Tarjima qilib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.',
@@ -116,6 +118,7 @@
         noReadyGuest: 'Готовых фраз на этом языке нет. После входа фразу можно перевести нажатием.',
         noVoice: 'В браузере нет голоса для этого языка',
         speakFailed: 'Не удалось воспроизвести озвучку',
+        speakLogin: 'Войдите, чтобы прослушать', speakDown: 'Озвучка временно недоступна',
         copyFailed: 'Не удалось скопировать',
         micDenied: 'Нет доступа к микрофону', micNone: 'Микрофон не найден',
         FAILED: 'Не удалось перевести. Попробуйте чуть позже.',
@@ -156,6 +159,7 @@
         noReadyGuest: 'No ready-made phrases in this language. Sign in to translate them with a tap.',
         noVoice: 'Your browser has no voice for this language',
         speakFailed: 'Could not play the audio',
+        speakLogin: 'Sign in to listen', speakDown: 'Speech is temporarily unavailable',
         copyFailed: 'Could not copy',
         micDenied: 'Microphone access is blocked', micNone: 'No microphone found',
         FAILED: 'Could not translate. Please try again a bit later.',
@@ -416,7 +420,8 @@
     this._voices = [];
     this._ttsCache = new Map();
     this._objectUrls = [];
-    this._ttsBroken = false;            // серверной озвучки нет (404) — до конца визита не зовём
+    this._ttsDown = '';                 // почему до конца визита не зовём серверную озвучку: код причины
+    this._speakSeq = 0;                 // номер нажатия на динамик: опоздавший звук не играем
     this._gone = false;
   },
 
@@ -1113,17 +1118,28 @@
     },
 
     // ---------- озвучка ----------
-    // Сервер (rs-voice, когда tts в phrases — true), иначе голос браузера. Повторное нажатие — стоп.
+    // Сервер (голос rs-voice), а если он не может — голос браузера. Повторное нажатие — стоп.
     speak(key, text, lang) {
       if (this.speakingKey === key) { this.stopSpeaking(); return; }
       this.stopSpeaking();
       if (!text) return;
       this.speakingKey = key;
-      if (this.ttsOn && this.authed && !this._ttsBroken) this.speakServer(key, text, lang);
-      else this.speakBrowser(key, text, lang);
+      const why = this.serverSilent(lang);
+      if (why) this.speakBrowser(key, text, lang, why);
+      else this.speakServer(key, text, lang);
+    },
+
+    // Почему сервер не прочитает на этом языке. Пусто — прочитает
+    serverSilent(lang) {
+      const l = this.langMap[lang];
+      if (l && l.tts === false) return 'TTS_LANG';
+      if (!this.ttsOn) return 'TTS_OFF';
+      if (this._ttsDown) return this._ttsDown;
+      return this.authed ? '' : 'NO_USER';
     },
 
     stopSpeaking() {
+      this._speakSeq++;
       const a = this._audio;
       this._audio = null;
       if (a) {
@@ -1138,27 +1154,36 @@
       this.speakingKey = '';
     },
 
-    // Ответ v1/ti/translator/tts: {audio_url} или {audio_base64, mime}. Звук кэшируется на визит.
+    // Ответ v1/ti/translator/tts: {audio_base64, mime} или {audio_url}. Звук кэшируется на визит.
     speakServer(key, text, lang) {
+      // iPhone разрешает звук только из самого нажатия, а ответ придёт позже — элемент готовим сразу
+      const a = new Audio();
+      a.load();
       const ck = lang + '|' + text;
       const hit = this._ttsCache.get(ck);
-      if (hit) { this.playUrl(key, hit, text, lang); return; }
+      if (hit) { this.playUrl(key, hit, text, lang, a); return; }
+      const seq = this._speakSeq;
+      let why = 'TTS_FAILED';
       this.apiPost('tts', { text: text, lang: lang })
         .then(d => {
-          let url = '';
-          if (!d.reason) {
-            if (d.audio_url && /^https?:\/\//i.test(String(d.audio_url))) url = String(d.audio_url);
-            else if (d.audio_base64) url = this.base64Url(d.audio_base64, d.mime || 'audio/mpeg');
-          }
-          if (url) this._ttsCache.set(ck, url);
-          if (this.speakingKey !== key) return;
-          if (url) this.playUrl(key, url, text, lang);
-          else this.speakBrowser(key, text, lang);
+          if (d.reason) { why = String(d.reason); return ''; }
+          if (/^https?:\/\//i.test(String(d.audio_url || ''))) return String(d.audio_url);
+          return d.audio_base64 ? this.base64Url(d.audio_base64, d.mime || 'audio/mpeg') : '';
         })
         .catch(e => {
+          why = this.errorReason(e);
           const st = e && e.response ? e.response.status : 0;
-          if (st === 404 || st === 405) this._ttsBroken = true;
-          if (this.speakingKey === key) this.speakBrowser(key, text, lang);
+          if (why === 'GENERIC') why = st === 404 || st === 405 ? 'TTS_404' : 'TTS_FAILED';
+          return '';
+        })
+        .then(url => {
+          if (this._gone) return;
+          if (url) this._ttsCache.set(ck, url);
+          else if (why === 'NO_USER') this.authed = false;
+          else if (why === 'TTS_OFF' || why === 'TTS_404' || why === 'TTS_BINARY') this._ttsDown = why;
+          if (seq !== this._speakSeq) return;
+          if (url) this.playUrl(key, url, text, lang, a);
+          else this.speakBrowser(key, text, lang, why);
         });
     },
 
@@ -1175,13 +1200,13 @@
       }
     },
 
-    playUrl(key, url, text, lang) {
-      const a = new Audio(url);
+    playUrl(key, url, text, lang, a) {
       this._audio = a;
       const fail = () => {
         if (this._audio !== a) return;
         this._audio = null;
-        this.speakBrowser(key, text, lang);
+        this._ttsCache.delete(lang + '|' + text);   // ссылка могла устареть
+        this.speakBrowser(key, text, lang, 'TTS_PLAY');
       };
       a.onended = () => {
         if (this._audio !== a) return;
@@ -1189,13 +1214,30 @@
         if (this.speakingKey === key) this.speakingKey = '';
       };
       a.onerror = fail;
+      a.src = url;
       const p = a.play();
       if (p && p.catch) p.catch(fail);
     },
 
-    speakBrowser(key, text, lang) {
+    // Для F12: почему читает браузер, а не сервер
+    warnBrowser(lang, why) {
+      const text = {
+        TTS_LANG: 'rs-voice не читает на этом языке',
+        TTS_OFF: 'phrases не отдал tts = true (настройка tts_enabled, ключ rs-voice) или ещё не загрузился',
+        TTS_404: 'на сервере нет эндпоинта v1/ti/translator/tts',
+        TTS_BINARY: 'Платон не передаёт mp3 целым, нужен конвертер (настройка rsvoice_tts_url)',
+        TTS_FAILED: 'rs-voice не озвучил, подробности в project.ti_translator_errors',
+        TTS_BUSY: 'дневной запас озвучки на всех закончился',
+        TTS_PLAY: 'браузер не проиграл звук с сервера',
+        NO_USER: 'нет входа'
+      }[why] || 'отказ сервера';
+      if (window.console) console.warn('v2-panel-translator-et: озвучка «' + lang + '»: беру голос браузера, а не сервера. ' + why + ' — ' + text);
+    },
+
+    speakBrowser(key, text, lang, why) {
+      this.warnBrowser(lang, why);
       const ss = window.speechSynthesis;
-      if (!ss || typeof window.SpeechSynthesisUtterance !== 'function') { this.noVoice(key); return; }
+      if (!ss || typeof window.SpeechSynthesisUtterance !== 'function') { this.noVoice(key, why); return; }
       let voices = this._voices;
       if (!voices.length) {
         try { voices = ss.getVoices() || []; } catch (e) { voices = []; }
@@ -1203,7 +1245,7 @@
       }
       // Голоса нет — молчим и говорим об этом: чужой голос читает узбекский неразборчиво
       const voice = this.pickVoice(voices, lang);
-      if (!voice && voices.length) { this.noVoice(key); return; }
+      if (!voice && voices.length) { this.noVoice(key, why); return; }
       const u = new window.SpeechSynthesisUtterance(text);
       u.lang = this.BCP47[lang] || lang;
       if (voice) u.voice = voice;
@@ -1217,7 +1259,7 @@
         if (this.speakingKey === key) this.speakingKey = '';
         const err = ev && ev.error;
         if (err === 'canceled' || err === 'interrupted') return;
-        if (err === 'language-unavailable' || err === 'voice-unavailable') this.toast(this.t.noVoice, 'warning');
+        if (err === 'language-unavailable' || err === 'voice-unavailable') this.noVoice(key, why);
         else if (err || !started) this.toast(this.t.speakFailed, 'warning');
       };
       u.onend = end;
@@ -1228,13 +1270,19 @@
         ss.speak(u);
       } catch (e) {
         this._utterance = null;
-        this.noVoice(key);
+        this.noVoice(key, why);
       }
     },
 
-    noVoice(key) {
+    // Не прочитал ни сервер, ни браузер. Объясняем причиной сервера: войти или подождать человек может,
+    // а поставить в браузер голос — нет
+    noVoice(key, why) {
       if (this.speakingKey === key) this.speakingKey = '';
-      this.toast(this.t.noVoice, 'warning');
+      let msg = this.t.speakDown;
+      if (why === 'TTS_LANG') msg = this.t.noVoice;
+      else if (why === 'NO_USER') msg = this.t.speakLogin;
+      else if (why === 'RATE_MINUTE' || why === 'RATE_DAY' || why === 'NETWORK') msg = this.reasonText(why);
+      this.toast(msg, 'warning');
     },
 
     pickVoice(voices, lang) {
