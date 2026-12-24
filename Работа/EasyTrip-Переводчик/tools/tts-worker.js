@@ -1,5 +1,5 @@
-// Конвертер озвучки для Платона: Cloudflare Worker. Нужен, только если эндпоинт v1/ti/translator/tts
-// отвечает TTS_BINARY: Платон испортил mp3, потому что ждёт от внешних сервисов JSON.
+// Конвертер озвучки для Платона: Cloudflare Worker. Платон ждёт от внешних сервисов JSON и mp3 целым не
+// передаёт (easy-trip, проверено 24.12.2026): эндпоинт v1/ti/translator/tts отвечает TTS_BINARY.
 //
 // Принимает тот же запрос, что POST https://rs-voice.uz/v1/tts, и отдаёт звук в JSON:
 // {mime, audio_base64}. Отказ — {error: {code, message}} с кодом 200: на 4xx Платон теряет текст ошибки.
