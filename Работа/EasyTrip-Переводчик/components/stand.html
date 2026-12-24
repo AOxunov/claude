@@ -110,7 +110,8 @@
   var USERS = [
     { id: '', name: 'гость' },
     { id: '00000000-0000-4000-8000-0000000051a1', name: 'польз. 1' },
-    { id: '00000000-0000-4000-8000-0000000051a2', name: 'польз. 2' }
+    { id: '00000000-0000-4000-8000-0000000051a2', name: 'польз. 2' },
+    { id: 'expired', name: 'вход истёк' }
   ];
   var shared = Vue.observable({
     fake: { mymemory: 'live', rsvoice: 'ok', stt: 'ok' },
@@ -118,10 +119,11 @@
   });
   var toastId = 0;
 
-  function request(method, url, body) {
+  var REFRESH = 'auth/api/v1/refresh/token';
+  function request(method, url, body, opts) {
     var headers = { 'X-Stand': JSON.stringify(shared.fake) };
     var token = localStorage.getItem('auth_token');
-    if (token) headers.Authorization = 'Bearer ' + token;
+    if (token && !(opts && opts.useAuthorization === false)) headers.Authorization = 'Bearer ' + token;
     var init = { method: method, headers: headers };
     if (body !== undefined) {
       if (body instanceof FormData) init.body = body;
@@ -133,7 +135,11 @@
         try { data = t ? JSON.parse(t) : null; } catch (e) { data = t; }
         var res = { status: r.status, data: data };
         if (r.status >= 200 && r.status < 300) return res;
+        // Как перехватчик платформы: на 401 — обновить токен. На easy-trip адрес обновления неверный,
+        // отвечает 404, и до компонента доходит ошибка этого запроса, а не 401
+        if (r.status === 401 && headers.Authorization && url !== REFRESH) return request('POST', REFRESH, {});
         var err = new Error('Request failed with status code ' + r.status);
+        err.config = { url: url };
         err.response = res;
         throw err;
       });
@@ -141,7 +147,7 @@
   }
 
   Vue.prototype.$api = {
-    get: function (url) { return request('GET', url); },
+    get: function (url, opts) { return request('GET', url, undefined, opts); },
     post: function (url, body) { return request('POST', url, body); }
   };
   Vue.prototype.$const = { API_ENDPOINT: window.location.origin + '/api/' };

@@ -11,6 +11,7 @@ r"""
   /                                              -> stand.html; остальное — файлы этой папки
 
 Токен стенда — uuid пользователя (Authorization: Bearer <uuid>); bearer-эндпоинт без него — 401.
+Любой другой токен — закончившийся вход: 401 на всех эндпоинтах, как на сервере.
 MyMemory — вживую (curl) или подделка, rs-voice и распознавание — подделки из emu_tr.py. Чем
 отвечать, говорит заголовок X-Stand, его ставит панель стенда. Серверную озвучку (её эндпоинта в
 P01 нет) стенд изображает сам: короткий звуковой сигнал в audio_base64.
@@ -173,6 +174,9 @@ class Handler(SimpleHTTPRequestHandler):
         if not ep:
             return self.send_json(404, {'message': 'Endpoint not found: %s %s' % (method, path)})
         user = self.user()
+        # Как на сервере: негодный токен — 401 даже на открытом эндпоинте
+        if self.headers.get('Authorization') and not user:
+            return self.send_json(401, {'message': 'Недействительный токен'})
         if ep['auth'] == 'bearer' and not user:
             return self.send_json(401, {'message': 'Unauthorized'})
         with LOCK:

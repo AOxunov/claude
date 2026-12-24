@@ -488,10 +488,12 @@
       return t[this.REASONS.indexOf(reason) >= 0 ? reason : 'GENERIC'];
     },
 
-    // Ошибка запроса \u2192 код отказа. 401 — вход истёк: показываем приглашение войти.
+    // Ошибка запроса \u2192 код отказа. Вход закончился — показываем приглашение войти. На 401
+    // платформа сама обновляет токен. Если не вышло, сюда приходит ошибка обновления, а не 401.
     errorReason(e) {
       const st = e && e.response ? e.response.status : 0;
-      if (st === 401) { this.authed = false; return 'NO_USER'; }
+      const url = String((e && e.config && e.config.url) || '');
+      if (st === 401 || (st && url.indexOf('refresh/token') >= 0)) { this.authed = false; return 'NO_USER'; }
       if (!st) return 'NETWORK';
       if (st === 429) return 'RATE_MINUTE';
       return 'GENERIC';
@@ -678,9 +680,10 @@
     },
 
     // ---------- фразы ----------
+    // Открыты всем, поэтому без токена: с закончившимся входом сервер отвечает 401 и на открытые адреса
     loadPhrases() {
       this.phrasesState = 'loading';
-      this.apiGet('phrases')
+      this.apiGet('phrases', null, { useAuthorization: false })
         .then(d => {
           const cats = (d.categories || []).filter(function (c) { return c && c.code && c.phrases && c.phrases.length; });
           this.categories = Object.freeze(cats);
@@ -721,8 +724,8 @@
       return url;
     },
 
-    apiGet(name, query) {
-      return this.$api.get(this.apiUrl(name, query)).then(this.unwrap);
+    apiGet(name, query, opts) {
+      return this.$api.get(this.apiUrl(name, query), opts).then(this.unwrap);
     },
 
     apiPost(name, body) {
