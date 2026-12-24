@@ -7,8 +7,11 @@
 // Ключа rs-voice здесь нет. Он приходит от Платона в заголовке Authorization и уходит только в
 // rs-voice, поэтому без вашего ключа конвертер бесполезен.
 //
-// Установка: dash.cloudflare.com → Workers & Pages → Create → Worker → Deploy → Edit code → вставить
-// этот файл целиком → Deploy. Потом в microservice записать адрес воркера в rsvoice_tts_url.
+// Установка: dash.cloudflare.com → Workers & Pages → Create application → Create Worker → Deploy →
+// Edit code → вставить этот файл целиком вместо примера → Deploy. Потом в microservice записать адрес
+// воркера (https://<имя>.<аккаунт>.workers.dev) в rsvoice_tts_url.
+// Бесплатного тарифа хватает: он даёт 100 000 запросов в день и 10 мс процессора на запрос, а самый
+// длинный текст занимает около 3 мс (замер на ПК).
 
 const TTS = 'https://rs-voice.uz/v1/tts';
 
@@ -31,9 +34,14 @@ export default {
     }
     const mime = (r.headers.get('Content-Type') || '').split(';')[0];
     if (!r.ok || !mime.startsWith('audio/')) return refuse(r.status, (await r.text()).slice(0, 300));
-    const bytes = new Uint8Array(await r.arrayBuffer());
-    let s = '';
-    for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
-    return answer({ mime, audio_base64: btoa(s) });
+    return answer({ mime, audio_base64: base64(new Uint8Array(await r.arrayBuffer())) });
   }
 };
+
+// toBase64 есть в новых движках и почти не тратит процессор; без него — по частям
+function base64(bytes) {
+  if (bytes.toBase64) return bytes.toBase64();
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  return btoa(s);
+}

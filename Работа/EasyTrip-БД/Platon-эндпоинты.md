@@ -137,7 +137,14 @@ escape-последовательностью: двоеточие — \u003a, `#
   `throws.responseException('BAD_REQUEST', 'текст')` — ответ с ошибкой (15 боевых эндпоинтов, например
   `v1/place/review`); `jdbc.execute(sql)` и `jdbc.queryForMap(sql)` — SQL строкой, без параметров
   (11 эндпоинтов); `jwt.generateToken(…)` и `redis.publicClear(…)` — в `v1/notifications/push/send`.
-- **Нет:** `Buffer`, `require`, `atob`, `fetch`, `console`.
+- **Есть и такое** (`v1/notifications/push/send`, дамп 14.12.2026, пуши по нему уходят):
+  - четвёртый аргумент `http.post(url, body, headers, function (ошибка, код) { … })` — так стадия
+    узнаёт текст и код отказа; без него 4xx отдаёт просто `null`;
+  - `require('jwt')`. Какие ещё модули есть, не проверено.
+- **Нет:** `Buffer`, `atob`, `fetch`, `console`.
+- **Двоичный ответ** (mp3, картинка) в `http.post`: что вернёт платформа, не проверено. Переводчик
+  ([[EasyTrip-Переводчик/00-Обзор|P03]]) понимает все варианты и сообщает, если байты испорчены.
+- **Панель «Test»** в редакторе JS-стадии выполняет код на сервере, ничего не сохраняя.
 
 **Соглашения новых боевых эндпоинтов** (дамп 30.11.2026):
 - списки: параметры `page`, `size`, `locale`, ответ `{total, page, size, items}` (`v1/real-pay/payments`,

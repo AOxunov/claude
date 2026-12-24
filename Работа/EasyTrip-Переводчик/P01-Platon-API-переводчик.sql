@@ -15,10 +15,10 @@
 --   POST  v1/ti/translator/stt             bearer
 --
 -- Ответы (reason не пустой — отказ, остальные поля тогда пустые):
---   phrases    {langs: [{code, name, names: {uz, la, ru, en}, stt, popular}], max_text_length, voice_max_bytes,
+--   phrases    {langs: [{code, name, names: {uz, la, ru, en}, stt, tts, popular}], max_text_length, voice_max_bytes,
 --               stt, tts, categories: [{code, names: {uz, la, ru, en}, phrases: [{code, texts: {uz, ru, en, …}}]}]};
 --              stt и tts — включены ли микрофон и серверная озвучка (настройки stt_enabled, tts_enabled и ключ),
---              langs[].stt — умеет ли сервер распознавать речь на этом языке
+--              langs[].stt и langs[].tts — распознаёт ли сервер речь на этом языке и читает ли (tts — с 06)
 --   translate  {reason, id, source, target, source_text, translated_text, provider, is_liked};
 --              reason: NO_USER, BAD_LANG, SAME_LANG, EMPTY, TOO_LONG, RATE_MINUTE, RATE_DAY, FAILED
 --   history    {reason, items: [{id, source, target, source_text, translated_text, provider, is_liked}], has_more}
