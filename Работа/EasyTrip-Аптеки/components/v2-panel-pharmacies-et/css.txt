@@ -201,30 +201,44 @@
   opacity: .55;
 }
 .tph-root .tph-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-areas: "icon texts actions" "icon status actions";
   align-items: center;
-  gap: 12px;
+  gap: 4px 12px;
   padding: 14px 0;
   border-top: 1px solid #E1E8F0;
   cursor: pointer;
 }
 .tph-root .tph-item--empty span {
   display: block;
-  width: 100%;
+  grid-column: 1 / -1;
   height: 72px;
   border-radius: 12px;
   background: #F1F4F9;
   animation: tph-pulse 1.4s ease-in-out infinite;
 }
 .tph-root .tph-item__icon {
-  flex: none;
+  grid-area: icon;
   width: 40px;
   height: 40px;
   object-fit: contain;
 }
 .tph-root .tph-item__texts {
-  flex: 1 1 auto;
+  grid-area: texts;
+  align-self: end;
   min-width: 0;
+}
+.tph-root .tph-item__status {
+  grid-area: status;
+  align-self: start;
+  min-width: 0;
+}
+.tph-root .tph-item__actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 .tph-root .tph-item__top {
   display: flex;
@@ -269,16 +283,13 @@
 .tph-root .tph-badge {
   display: inline-block;
   padding: 3px 10px;
-  border-radius: 200px;
+  border-radius: 12px;
   color: #64748B;
   background: #F1F4F9;
   font-family: var(--font-inter-bold, inherit);
   font-size: 12px;
   font-weight: 600;
   line-height: 150%;
-}
-.tph-root .tph-item .tph-badge {
-  margin-top: 4px;
 }
 .tph-root .tph-badge--open,
 .tph-root .tph-badge--otc {
@@ -601,13 +612,22 @@
   .tph-root .tph-chips::-webkit-scrollbar {
     display: none;
   }
+  /* Названию — вся ширина, кнопки — в одну строку с часами работы */
   .tph-root .tph-item {
-    gap: 10px;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    grid-template-areas: "icon texts texts" "icon status actions";
+    gap: 6px 10px;
   }
   .tph-root .tph-item__icon {
-    align-self: flex-start;
+    align-self: start;
     width: 32px;
     height: 32px;
+  }
+  .tph-root .tph-item__status {
+    align-self: center;
+  }
+  .tph-root .tph-item__actions {
+    gap: 10px;
   }
   .tph-root .tph-item__call {
     width: 40px;

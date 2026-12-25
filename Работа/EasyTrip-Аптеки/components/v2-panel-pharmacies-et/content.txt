@@ -54,14 +54,16 @@
               </span>
             </div>
             <p class="tph-item__where">{{ whereLine(p) }}</p>
-            <p class="tph-badge" :class="'tph-badge--' + p.status">{{ statusText(p) }}</p>
           </div>
-          <a v-if="p.phone" class="tph-item__call" :href="'tel:' + p.phone" :title="p.phone"
-             :aria-label="t.call + ': ' + (p.name || t.pharmacy) + ', ' + p.phone" @click.stop>
-            <img src="/store/api/v1/file/photos/svgs/et-icon-pharmacies-phone.svg" alt="">
-          </a>
-          <a class="tph-item__route" :href="routeUrl(p)" target="_blank" rel="noopener"
-             :aria-label="t.route + ': ' + (p.name || t.pharmacy)" @click.stop>{{ t.route }}</a>
+          <p class="tph-item__status"><span class="tph-badge" :class="'tph-badge--' + p.status">{{ statusText(p) }}</span></p>
+          <div class="tph-item__actions">
+            <a v-if="p.phone" class="tph-item__call" :href="'tel:' + p.phone" :title="p.phone"
+               :aria-label="t.call + ': ' + (p.name || t.pharmacy) + ', ' + p.phone" @click.stop>
+              <img src="/store/api/v1/file/photos/svgs/et-icon-pharmacies-phone.svg" alt="">
+            </a>
+            <a class="tph-item__route" :href="routeUrl(p)" target="_blank" rel="noopener"
+               :aria-label="t.route + ': ' + (p.name || t.pharmacy)" @click.stop>{{ t.route }}</a>
+          </div>
         </li>
       </ul>
 
