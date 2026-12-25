@@ -151,8 +151,9 @@ def medicines_sql(meds, prices, dates, date):
         '',
         'Повторный запуск заменяет лекарства и цены целиком: больше на них ничего не ссылается.',
     ]) + """
-delete from project.ti_medicine_prices;
-delete from project.ti_medicines;
+-- where true — чтобы DataGrip не останавливал запуск вопросом про delete без where
+delete from project.ti_medicine_prices where true;
+delete from project.ti_medicines where true;
 
 insert into project.ti_medicines (id, name, name_la, dispensing, substance, substance_en, aliases, forms)
 values %s;

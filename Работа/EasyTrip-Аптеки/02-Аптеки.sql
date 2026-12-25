@@ -1,5 +1,5 @@
 -- =====================================================================================
--- Аптеки easy-trip, данные 02 (25.12.2026): 2241 аптек из OpenStreetMap и 140 районов.
+-- Аптеки easy-trip, данные 02 (25.12.2026): 2236 аптек из OpenStreetMap и 140 районов.
 --
 -- База — microservice, после 01-DDL.sql. Файл собран tools/build_data.py, руками не править.
 -- Источник — © OpenStreetMap contributors, лицензия ODbL: подпись стоит внизу раздела.
@@ -496,7 +496,6 @@ from (values ('node/1014448872', null, null, null, null, 1751444, 'Фарғон�
              ('node/11875956793', null, null, null, null, 2097690, 'Паҳлавон Махмуд кўчаси', 'Pahlavon Maxmud koʻchasi', 'улица Пахлавон Махмуд', 'Pahlavon Maxmud street', 41.560403, 60.616939, null, false, false),
              ('node/11875970714', null, null, null, null, 2097690, 'Паҳлавон Махмуд кўчаси', 'Pahlavon Maxmud koʻchasi', 'улица Пахлавон Махмуд', 'Pahlavon Maxmud street', 41.562592, 60.611497, null, false, false),
              ('node/11876537572', null, null, null, null, 2097690, 'Байналминалчилар улитса', 'Baynalminalchilar ulitsa', 'улица Байналминалчилар', 'Baynalminalchilar ulitsa', 41.568891, 60.613107, null, false, false),
-             ('node/11876537578', 'OK med klinika', null, null, null, 2097690, 'Байналминалчилар улитса', 'Baynalminalchilar ulitsa', 'улица Байналминалчилар', 'Baynalminalchilar ulitsa', 41.568755, 60.612861, null, false, false),
              ('node/11876537588', 'Sayyora dorixona', null, null, null, 2097690, 'Байналминалчилар улитса', 'Baynalminalchilar ulitsa', 'улица Байналминалчилар', 'Baynalminalchilar ulitsa', 41.567843, 60.611197, null, false, false),
              ('node/11891363200', 'Alterra dorixona', null, null, null, 2097690, 'Хонқа кўчаси', 'Xonqa koʻchasi', 'улица Ханкинская', 'Xonqa street', 41.539152, 60.643872, null, false, false),
              ('node/11892937085', 'Agarcis organik dorixona', null, null, null, 2097690, 'Ал-Хоразмий кўчаси', 'Al-Xorazmiy koʻchasi', 'улица Ал-Хорезмий', 'Al-Xorazmiy Street', 41.538769, 60.632604, null, false, false),
@@ -788,7 +787,6 @@ from (values ('node/1014448872', null, null, null, null, 1751444, 'Фарғон�
              ('node/10699502756', 'Medical Farm Shifo', null, null, null, 2441651, 'Келес Йўли кўчаси', 'Keles Yoʻli koʻchasi', 'шоссе Келесское', 'Keles Yuli', 41.365538, 69.225342, null, false, false),
              ('node/10699502757', 'Shafran', null, null, null, 2441651, 'Келес Йўли кўчаси', 'Keles Yoʻli koʻchasi', 'шоссе Келесское', 'Keles Yuli', 41.365674, 69.225318, null, false, false),
              ('node/10701459025', 'Shuxrat Pro Biznes', null, null, null, 2441651, 'Қорақамиш 4-кўчаси', 'Qoraqamish 4-koʻchasi', '4-я улица Каракамыш', 'Karakamysh street-4', 41.366594, 69.204276, null, false, false),
-             ('node/11545310269', 'Диет магазин Исмаилова', 'Diet Doc Ismailova', null, null, 2441651, 'Согбан кўчаси', 'Sogban koʻchasi', 'улица Согбан', 'Sogban Street', 41.340174, 69.231196, null, false, false),
              ('node/11545864638', 'Таблетка', 'Tabletka', null, null, 2441651, 'Гулсарой кўчаси', 'Gulsaroy koʻchasi', 'улица Гульсарай', 'Gulsaroy Street', 41.361498, 69.238109, '+998555180880', false, false),
              ('node/11903989469', 'OXY med', null, null, 'oxymed', 2441651, 'Қорақамиш 4-кўчаси', 'Qoraqamish 4-koʻchasi', '4-я улица Каракамыш', 'Karakamysh street-4', 41.365984, 69.204578, '+998712000303', false, true),
              ('node/12273109536', 'Сеть аптек +03', 'Set aptek +03', null, null, 2441651, 'Сағбон кўчаси', 'Sagʻbon koʻchasi', 'улица Сагбан', 'Sogban Street', 41.340356, 69.231097, '+998770270303', false, false),
@@ -801,7 +799,6 @@ from (values ('node/1014448872', null, null, null, null, 1751444, 'Фарғон�
              ('node/3670200114', 'Sebzor farm', null, null, null, 2441651, 'Себзор кўчаси', 'Sebzor koʻchasi', 'улица Себзар', 'Sebzar Street', 41.336754, 69.255076, null, true, false),
              ('node/3957638798', null, null, null, null, 2441651, 'Фаробий кўчаси', 'Farobiy koʻchasi', 'улица Фараби', 'Farabi Street', 41.348667, 69.16755, null, false, false),
              ('node/4112048591', 'Star MED', null, null, null, 2441651, 'Келес автомобил йўли', 'Keles avtomobil yoʻli', 'шоссе Келесское', 'Keles Yuli', 41.36984, 69.225355, '+998712307171', true, false),
-             ('node/4185740854', 'Фитобар', 'Fitobar', null, null, 2441651, 'Фаробий кўчаси', 'Farobiy koʻchasi', 'улица Фараби', 'Farabi Street', 41.339304, 69.221098, null, false, false),
              ('node/4201871391', 'Нимесил фарм', 'Nimesil farm', null, null, 2441651, 'Қорасарой кўчаси', 'Qorasaroy koʻchasi', 'улица Карасарай', 'Karasaray Street', 41.34789, 69.241817, null, false, false),
              ('node/4201871398', null, null, null, null, 2441651, 'Кичик Ҳалқа йўли', 'Kichik Halqa yoʻli', 'Малая кольцевая дорога', 'Small Ring Road', 41.348558, 69.242154, null, false, false),
              ('node/4201871399', null, null, null, null, 2441651, 'Қорасарой кўчаси', 'Qorasaroy koʻchasi', 'улица Карасарай', 'Karasaray Street', 41.34884, 69.241227, null, false, false),
@@ -1342,7 +1339,6 @@ from (values ('node/1014448872', null, null, null, null, 1751444, 'Фарғон�
              ('node/4526589989', null, null, null, null, 5620904, 'Ҳамроев кўчаси', 'Hamroyev koʻchasi', 'улица Хамроев', 'Hamroyev street', 41.334708, 69.369955, null, false, false),
              ('node/4526598789', null, null, null, null, 5620904, null, null, null, null, 41.335402, 69.37172, null, false, false),
              ('node/4535939990', null, null, null, null, 5620904, 'Мингбулоқ кўчаси', 'Mingbuloq koʻchasi', 'улица Мингбулак', 'Mingbulak street', 41.331801, 69.365586, null, false, false),
-             ('node/4544233791', '8 семейная поликлиника', '8 semeynaya poliklinika', null, null, 5620904, 'Мингбулоқ кўчаси', 'Mingbuloq koʻchasi', 'улица Мингбулак', 'Mingbulak street', 41.33108, 69.365746, null, false, false),
              ('node/4552869789', null, null, null, null, 5620904, 'Кобзев кўчаси', 'Kobzev koʻchasi', 'улица Кобзева', 'Kobzeva Street', 41.355135, 69.378654, null, false, false),
              ('node/4552982189', 'OXY med', null, null, 'oxymed', 5620904, 'Юзработ кўчаси 40', 'Yuzrabot koʻchasi 40', 'улица Юзрабат 40', 'Yuzrabat Street 40', 41.358482, 69.379004, '+998712000303', false, true),
              ('node/4585790793', null, null, null, null, 5620904, 'Маҳтумқули кўчаси 48', 'Mahtumquli koʻchasi 48', 'улица Махтумкули 48', 'Mahtumquli Street 48', 41.308564, 69.290311, null, true, false),
@@ -2029,7 +2025,6 @@ from (values ('node/1014448872', null, null, null, null, 1751444, 'Фарғон�
              ('node/11990436501', 'Humo Pharm', null, null, null, 15589846, 'Маҳмуд Қошғарий кўчаси', 'Mahmud Qoshgʻariy koʻchasi', 'улица Махмуда Кошгари', 'street Mahmud Koshkariy', 39.651271, 66.952518, null, false, false),
              ('node/11990462283', 'Planeta Zdorovya', null, null, null, 15589846, 'Хусайн Бойқаро кўчаси', 'Xusayn Boyqaro koʻchasi', 'улица Хусайна Бойкаро', 'Xusayn Boyqaro Street', 39.658411, 66.957915, null, false, false),
              ('node/11990462286', 'Allegro Pharm Lux', null, null, null, 15589846, 'Хусайн Бойқаро кўчаси', 'Xusayn Boyqaro koʻchasi', 'улица Хусайна Бойкаро', 'Xusayn Boyqaro Street', 39.658437, 66.957707, null, false, false),
-             ('node/11990462291', 'Sinevo', null, null, null, 15589846, 'Ўзбекистон кўчаси', 'Oʻzbekiston koʻchasi', 'улица Узбекистанская', 'Oʻzbekiston Street', 39.651869, 66.961802, null, false, false),
              ('node/11990462345', 'Navbatchi', null, null, null, 15589846, 'Маҳмуд Қошғарий кўчаси', 'Mahmud Qoshgʻariy koʻchasi', 'улица Махмуда Кошгари', 'street Mahmud Koshkariy', 39.651318, 66.952505, null, false, false),
              ('node/11990462367', 'Yaksina Med', null, null, null, 15589846, 'Маҳмуд Қошғарий кўчаси', 'Mahmud Qoshgʻariy koʻchasi', 'улица Махмуда Кошгари', 'street Mahmud Koshkariy', 39.650492, 66.952841, null, true, false),
              ('node/11992054135', 'Ixlos Pharm', null, null, null, 15589846, 'Юсуф Ҳамадоний кўчаси', 'Yusuf Hamadoniy koʻchasi', 'улица Юсуф Хамадоний', 'Yusuf Hamadoniy Street', 39.656092, 66.960607, null, false, false),
@@ -2068,7 +2063,7 @@ from (values ('node/1014448872', null, null, null, null, 1751444, 'Фарғон�
              ('node/4275715089', null, null, null, null, 15589846, 'Усто Қули Жалолов кўчаси', 'Usto Quli Jalolov koʻchasi', 'ул.Усто Кули Джалолова', 'usta jalol ljumaev street', 39.635139, 66.947237, null, false, false),
              ('node/4357104592', 'Аптека Мухаммад Доришунос', 'Apteka Muxammad Dorishunos', null, null, 15589846, 'ибин холдин', 'ibin xoldin', 'ibin xoldin', 'ibin xoldin', 39.682153, 66.928044, null, false, false),
              ('node/4357165291', null, null, null, null, 15589846, 'Беруний кўчаси', 'Beruniy koʻchasi', 'улица Абу Рейхана Беруни', 'Beruniy Street', 39.67807, 66.926886, null, false, false),
-             ('node/4379219037', 'Аптека Регистон Миллий Таомлари', 'Apteka Registon Milliy Taomlari', null, null, 15589846, 'Регистон кўчаси', 'Registon koʻchasi', 'улица Регистанская', 'Registan Street', 39.65307, 66.973094, null, false, false),
+             ('node/4379219037', null, null, null, null, 15589846, 'Регистон кўчаси', 'Registon koʻchasi', 'улица Регистанская', 'Registan Street', 39.65307, 66.973094, null, false, false),
              ('node/4507664594', null, null, null, null, 15589846, 'Озод шарқ кўчаси', 'Ozod sharq koʻchasi', 'улица Озод Шарк', 'Ozod sharq Street', 39.662076, 66.940067, null, false, false),
              ('node/4538925690', null, null, null, null, 15589846, 'Мирзо Улуғбек кўчаси', 'Mirzo Ulugʻbek koʻchasi', 'улица Мирзо Улугбека', 'Mirzo Ulugbek street', 39.663244, 66.933492, null, false, false),
              ('node/4538925989', null, null, null, null, 15589846, 'Мирзо Улуғбек кўчаси', 'Mirzo Ulugʻbek koʻchasi', 'улица Мирзо Улугбека', 'Mirzo Ulugbek street', 39.663083, 66.933807, null, false, false),
@@ -2520,12 +2515,10 @@ from (values ('node/10272865076', '{1,2,3,4,5,6,7}', '08:00', '22:00'),
              ('node/10264903247', '{1,2,3,4,5,6,7}', '09:00', '20:00'),
              ('node/10272865079', '{1,2,3,4,5,6}', '08:00', '22:00'),
              ('node/10272865079', '{7}', '08:00', '20:00'),
-             ('node/11545310269', '{1,2,3,4,5,6,7}', '09:00', '18:00'),
              ('node/11545864638', '{1,2,3,4,5,6,7}', '08:00', '22:00'),
              ('node/12273109536', '{1,2,3,4,5,6,7}', '08:00', '24:00'),
              ('node/1836198025', '{1,2,3,4,5}', '08:00', '20:00'),
              ('node/3667640838', '{1,2,3,4,5,6,7}', '08:00', '23:00'),
-             ('node/4185740854', '{1,2,3,4,5,6,7}', '09:00', '19:00'),
              ('node/11807153396', '{1,2,3,4,5,6,7}', '08:00', '22:00'),
              ('node/2967189823', '{1,2,3,4,5}', '08:00', '20:00'),
              ('node/2967189823', '{6,7}', '09:00', '17:00'),
@@ -2786,7 +2779,7 @@ where x.area_id = a.id;
 
 commit;
 
--- Проверка: ждём 2241 аптек, 140 районов, 418 с часами (вместе с круглосуточными), у всех районов есть область
+-- Проверка: ждём 2236 аптек, 140 районов, 416 с часами (вместе с круглосуточными), у всех районов есть область
 select (select count(*) from project.ti_pharmacies where source = 'osm' and is_active)            as pharmacies,
        (select count(*) from project.ti_pharmacy_areas)                                           as areas,
        (select count(*) from project.ti_pharmacies p where source = 'osm' and is_active

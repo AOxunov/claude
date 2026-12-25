@@ -6,9 +6,10 @@ import re
 from sources import read_json
 from text import apostrophes, cyr2lat, has_cyr, has_lat, lat2cyr, norm
 
-# Не аптеки или не для покупателя: ветеринарные, склады и опт, медтехника, закрытые, ошибки карты
+# Не аптеки или не для покупателя: ветеринарные, склады и опт, медтехника, лаборатории, клиники, закрытые, ошибки карты
 SKIP = re.compile(r'вет\W*аптек|ветерин|veter[ie]n|зоо|медтехник|склад|оптов|оптом|агромагазин|agro|hostel|кебаб|sanitariya'
-                  r'|научный центр|закры|медсестра|organic bar|роадсайд|узтаминот|mickey', re.I)
+                  r'|научный центр|закры|медсестра|organic bar|роадсайд|узтаминот|mickey|sinevo|поликлиник|med klinika'
+                  r'|диет магазин|фитобар', re.I)
 GENERIC = {norm(x) for x in ('Аптека', 'Апт', 'Аптек', 'Dorixona', 'Дорихона', 'Apteka', 'Dárixana', "Da'rixana", 'Daʻrixana',
                              "Do'rixona", 'Dorihona', 'Pharmacy', 'Аптечный пункт', 'Dorihona, Аптека', 'Фврматека',
                              'Dorixona Pharmacy Аптека', "Orayliq da'rixana", 'Аптека +', 'Аптека+', 'ека', 'проспект')}
@@ -95,7 +96,7 @@ def tidy_name(s):
     s = re.sub(r'\b1401\d\d\b', '', s)                                 # почтовый индекс в имени
     s = re.sub(r'\s+', ' ', s).strip(' .,-')
     s = re.sub(r'[^\W\d_]{4,}', lambda m: m.group(0).capitalize() if m.group(0).isupper() else m.group(0), s)
-    if not s or norm(s) in GENERIC:
+    if not s or norm(s) in GENERIC or re.search('таомлари|taomlari', s, re.I):      # подписана по соседнему ресторану
         return None
     return s[0].upper() + s[1:]
 

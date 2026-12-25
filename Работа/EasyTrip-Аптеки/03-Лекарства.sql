@@ -15,8 +15,9 @@ begin;
 set local lock_timeout = '5s';
 set local role project;
 
-delete from project.ti_medicine_prices;
-delete from project.ti_medicines;
+-- where true — чтобы DataGrip не останавливал запуск вопросом про delete без where
+delete from project.ti_medicine_prices where true;
+delete from project.ti_medicines where true;
 
 insert into project.ti_medicines (id, name, name_la, dispensing, substance, substance_en, aliases, forms)
 values (1, '2 баконил TTS', '2 bakonil TTS', 'otc', null, 'nicotine', null, '{patch}'),
