@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Стенд: аптеки easy-trip</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/vue/2.7.16/vue.js"></script>
+<style>
+  body { margin: 0; font: 15px/1.5 "Segoe UI", Roboto, Arial, sans-serif; background: #fff; }
+  .stand-page {
+    /* переменные платформы, которыми пользуется компонент */
+    --color-dark-blue: #10172A; --color-blue: #1859ED; --color-white: #FFFFFF;
+    --font-inter-bold: "Segoe UI Semibold", "Segoe UI", Roboto, Arial, sans-serif;
+    --font-inter-medium: "Segoe UI", Roboto, Arial, sans-serif;
+    --transition: all .3s ease;
+    max-width: 1280px; margin: 0 auto; padding: 24px 16px 120px;
+  }
+  /* раскладка страницы «Мини иловалар» (v1-section-mini-apps-panels-et): меню 20%, панель 80% */
+  .stand-cols { display: flex; gap: 32px; align-items: flex-start; }
+  .stand-menu { width: 20%; padding: 12px; border: 1px solid #E1E8F0; border-radius: 18px; color: #64748B; }
+  .stand-body { width: 80%; }
+  @media (max-width: 1200px) { .stand-cols { flex-direction: column; } .stand-menu, .stand-body { width: 100%; box-sizing: border-box; } }
+  .stand-panel {
+    position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 999; display: flex; flex-wrap: wrap; gap: 6px 14px;
+    align-items: center; padding: 8px 10px; border-radius: 10px; background: rgba(16, 23, 42, .92); color: #fff;
+    font: 12px/1 "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  .stand-panel button { margin-left: 4px; padding: 5px 8px; border: 0; border-radius: 6px; background: #334155; color: #fff; font: inherit; cursor: pointer; }
+  .stand-panel button.on { background: #1859ED; }
+</style>
+<style id="stand-css"></style>
+</head>
+<body>
+<div id="app">
+  <div class="stand-page">
+    <div class="stand-cols">
+      <div class="stand-menu">меню раздела</div>
+      <div class="stand-body"><v2-panel-pharmacies-et :key="site + place + mode + epoch"></v2-panel-pharmacies-et></div>
+    </div>
+  </div>
+  <div class="stand-panel">
+    <span>сайт:<button v-for="l in ['uz', 'la', 'ru', 'en', 'qq', 'tr']" :key="l" :class="{ on: site === l }" @click="set('site', l)">{{ l }}</button></span>
+    <span>посетитель:<button v-for="(p, k) in places" :key="k" :class="{ on: place === k }" @click="set('place', k)">{{ k }}</button></span>
+    <span>сервер:<button v-for="m in ['ok', 'slow', 'fail', 'empty']" :key="m" :class="{ on: mode === m }" @click="set('mode', m)">{{ m }}</button></span>
+    <button @click="epoch++">пересоздать</button>
+  </div>
+</div>
+<script>
+/*
+  Стенд по п.11 справочника: компонент читается из тех же трёх файлов, что уходят в конструктор.
+  Место посетителя подменено: координаты, запрет, «не определилось», вечный вопрос браузера.
+  Запуск: python -I serve.py  ->  http://127.0.0.1:8768/
+*/
+(function () {
+  var PLACES = {
+    'Ташкент': [41.3111, 69.2797], 'Самарканд': [39.6547, 66.9758], 'Хива': [41.3783, 60.3639], 'пустыня': [43.2, 62.5], 'Берлин': [52.52, 13.405],
+    'запрет': 1, 'не нашлось': 2, 'думает': 0
+  };
+  var saved = function (k, d) { return sessionStorage.getItem('stand_' + k) || d; };
+  var state = Vue.observable({ site: saved('site', 'la'), place: saved('place', 'Ташкент'), mode: saved('mode', 'ok') });
+
+  Object.defineProperty(navigator, 'geolocation', { configurable: true, value: {
+    getCurrentPosition: function (ok, no) {
+      var p = PLACES[state.place];
+      if (p === 0) return;
+      setTimeout(function () {
+        if (p.length) ok({ coords: { latitude: p[0], longitude: p[1], accuracy: 30 } });
+        else no({ code: p, message: 'stand' });
+      }, 300);
+    }
+  } });
+  Object.defineProperty(navigator, 'permissions', { configurable: true, value: {
+    query: function () { return Promise.resolve({ state: PLACES[state.place].length ? 'granted' : 'prompt' }); }
+  } });
+
+  Vue.prototype.$api = {
+    get: function (url, opts) {
+      var headers = { 'X-Stand': state.mode };
+      if (!(opts && opts.useAuthorization === false)) headers.Authorization = 'Bearer stand';
+      return fetch(url, { headers: headers }).then(function (r) {
+        return r.json().then(function (data) {
+          if (r.ok) return { status: r.status, data: data };
+          var e = new Error('Request failed with status code ' + r.status);
+          e.response = { status: r.status, data: data };
+          throw e;
+        });
+      });
+    }
+  };
+  Vue.prototype.$const = { API_ENDPOINT: window.location.origin + '/api/' };
+  Object.defineProperty(Vue.prototype, '$localeInfo', { get: function () { return { locale: state.site }; } });
+
+  var text = function (f) { return fetch('v2-panel-pharmacies-et/' + f).then(function (r) { return r.text(); }); };
+  Promise.all([text('content.txt'), text('js.txt'), text('css.txt')]).then(function (parts) {
+    document.getElementById('stand-css').textContent = parts[2];
+    var opts = new Function('return (' + parts[1] + ')')();   // поле js — голый объект
+    opts.template = parts[0];
+    // Платформа грузит scripts компонента сама
+    (opts.scripts || []).forEach(function (src) {
+      if (new URLSearchParams(location.search).get('map') === 'off') return;
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      document.head.appendChild(s);
+    });
+    Vue.component('v2-panel-pharmacies-et', opts);
+    window.vm = new Vue({
+      el: '#app',
+      data: { places: PLACES, epoch: 0 },
+      computed: { site: function () { return state.site; }, place: function () { return state.place; }, mode: function () { return state.mode; } },
+      methods: { set: function (k, v) { state[k] = v; sessionStorage.setItem('stand_' + k, v); } }
+    });
+    window.tph = function () { return document.querySelector('.tph-root').__vue__; };
+  });
+})();
+</script>
+</body>
+</html>

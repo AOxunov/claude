@@ -9,12 +9,12 @@ r"""Заменяет в js.txt компонентов символы вне Wind
 content.txt и css.txt не трогаем — только проверяем: в шаблоне \u-код вне
 выражений не работает, такие символы надо выносить в js.
 
-Запуск:  python escape_cp1251.py          (из папки components)
+Запуск:  python escape_cp1251.py [папка components]     (без папки — своя, переводчика)
 """
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
 
 
 def ok(ch):

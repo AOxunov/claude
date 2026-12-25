@@ -1,0 +1,652 @@
+/* v2-panel-pharmacies-et — аптеки и поиск лекарства. CSS компонентов конструктора общий для всей
+   страницы, поэтому всё под .tph-root. Цвета и отступы — с макета 90 и заготовки 141. */
+.tph-root {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  color: var(--color-dark-blue, #10172A);
+  font-family: var(--font-inter-medium, inherit);
+  font-size: 15px;
+  line-height: 150%;
+  scroll-margin-top: 24px;
+}
+.tph-root *,
+.tph-root *::before,
+.tph-root *::after {
+  box-sizing: border-box;
+}
+.tph-root p,
+.tph-root h3,
+.tph-root ul {
+  margin: 0;
+  padding: 0;
+}
+.tph-root ul {
+  list-style: none;
+}
+.tph-root button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tph-root button:disabled {
+  cursor: default;
+  opacity: .6;
+}
+.tph-root button:focus-visible,
+.tph-root a:focus-visible {
+  outline: 2px solid var(--color-blue, #1859ED);
+  outline-offset: 2px;
+}
+.tph-root svg {
+  display: block;
+  flex: none;
+}
+
+/* ---------- поля поиска ---------- */
+.tph-root .tph-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 0 18px;
+  border: 1px solid #CCD7E2;
+  border-radius: 16px;
+  background: var(--color-white, #FFFFFF);
+  transition: border-color .2s ease;
+}
+.tph-root .tph-search:focus-within {
+  border-color: var(--color-blue, #1859ED);
+}
+.tph-root .tph-search--soft {
+  border-color: #F9FAFC;
+  background: #F9FAFC;
+}
+.tph-root .tph-search__icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.tph-root .tph-search__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 51px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--color-dark-blue, #10172A);
+  font-family: var(--font-inter-medium, inherit);
+  font-size: 15px;
+  line-height: 150%;
+}
+.tph-root .tph-search__input::placeholder {
+  color: #64748B;
+  opacity: 1;
+}
+.tph-root .tph-clear {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-right: -8px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748B;
+}
+.tph-root .tph-clear:hover {
+  color: var(--color-dark-blue, #10172A);
+  background: #F1F4F9;
+}
+.tph-root .tph-clear svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---------- фильтры ---------- */
+.tph-root .tph-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tph-root .tph-chip {
+  padding: 9px 16px;
+  border: 1px solid #E1E8F0;
+  border-radius: 200px;
+  color: var(--color-dark-blue, #10172A);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 150%;
+  white-space: nowrap;
+  transition: var(--transition, all .3s ease);
+}
+.tph-root .tph-chip:hover {
+  border-color: var(--color-dark-blue, #10172A);
+}
+.tph-root .tph-chip--on {
+  color: var(--color-white, #FFFFFF);
+  background: var(--color-dark-blue, #10172A);
+  border-color: var(--color-dark-blue, #10172A);
+}
+.tph-root .tph-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 18px;
+  border-radius: 16px;
+  color: #465568;
+  background: #EFF4FE;
+  font-size: 14px;
+  line-height: 150%;
+}
+.tph-root .tph-link {
+  color: var(--color-blue, #1859ED);
+  font-family: var(--font-inter-bold, inherit);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 150%;
+}
+.tph-root .tph-link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- список и карта ---------- */
+.tph-root .tph-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 24px;
+}
+.tph-root .tph-box {
+  padding: 24px;
+  border: 1px solid #E1E8F0;
+  border-radius: 24px;
+}
+.tph-root .tph-box__title {
+  color: var(--color-dark-blue, #10172A);
+  font-family: var(--font-inter-bold, inherit);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 150%;
+}
+.tph-root .tph-list .tph-box__title {
+  margin-bottom: 16px;
+}
+.tph-root .tph-text {
+  color: #64748B;
+  font-size: 14px;
+  line-height: 150%;
+}
+.tph-root .tph-text .tph-link {
+  margin-left: 4px;
+}
+.tph-root .tph-text--hint {
+  padding-top: 16px;
+  border-top: 1px solid #E1E8F0;
+}
+.tph-root .tph-items {
+  transition: opacity .2s ease;
+}
+.tph-root .tph-items--busy {
+  opacity: .55;
+}
+.tph-root .tph-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid #E1E8F0;
+  cursor: pointer;
+}
+.tph-root .tph-item--empty span {
+  display: block;
+  width: 100%;
+  height: 72px;
+  border-radius: 12px;
+  background: #F1F4F9;
+  animation: tph-pulse 1.4s ease-in-out infinite;
+}
+.tph-root .tph-item__icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+.tph-root .tph-item__texts {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.tph-root .tph-item__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.tph-root .tph-item__name {
+  min-width: 0;
+  color: var(--color-dark-blue, #10172A);
+  font-family: var(--font-inter-bold, inherit);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 150%;
+  text-align: left;
+  overflow-wrap: anywhere;
+  transition: var(--transition, all .3s ease);
+}
+.tph-root .tph-item:hover .tph-item__name,
+.tph-root .tph-item--on .tph-item__name {
+  color: var(--color-blue, #1859ED);
+}
+.tph-root .tph-item__rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #465568;
+  font-size: 13px;
+  line-height: 150%;
+}
+.tph-root .tph-item__rating svg {
+  width: 16px;
+  height: 16px;
+  color: var(--color-dark-blue, #10172A);
+}
+.tph-root .tph-item__where {
+  color: #64748B;
+  font-size: 13px;
+  line-height: 150%;
+  overflow-wrap: anywhere;
+}
+.tph-root .tph-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 200px;
+  color: #64748B;
+  background: #F1F4F9;
+  font-family: var(--font-inter-bold, inherit);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 150%;
+}
+.tph-root .tph-item .tph-badge {
+  margin-top: 4px;
+}
+.tph-root .tph-badge--open,
+.tph-root .tph-badge--otc {
+  color: #15803D;
+  background: #E3F8EB;
+}
+.tph-root .tph-badge--closed {
+  color: #DC2626;
+  background: #FDE8E8;
+}
+.tph-root .tph-badge--rx,
+.tph-root .tph-badge--both {
+  color: #B45309;
+  background: #FEF3DC;
+}
+.tph-root .tph-item__call {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #F1F4F9;
+  transition: var(--transition, all .3s ease);
+}
+.tph-root .tph-item__call:hover {
+  background: #E1E8F0;
+}
+.tph-root .tph-item__call img {
+  width: 18px;
+  height: 18px;
+}
+.tph-root .tph-item__route {
+  flex: none;
+  padding: 13px 24px;
+  border: 1px solid #E1E8F0;
+  border-radius: 14px;
+  color: var(--color-dark-blue, #10172A);
+  background: var(--color-white, #FFFFFF);
+  font-family: var(--font-inter-bold, inherit);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 150%;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: var(--transition, all .3s ease);
+}
+.tph-root .tph-item__route:hover {
+  color: var(--color-blue, #1859ED);
+  border-color: var(--color-blue, #1859ED);
+  text-decoration: none;
+}
+.tph-root .tph-more {
+  display: block;
+  margin: 8px auto 16px;
+  padding: 10px 20px;
+  border: 1px solid #E1E8F0;
+  border-radius: 200px;
+  color: var(--color-blue, #1859ED);
+  font-size: 14px;
+  line-height: 150%;
+  transition: var(--transition, all .3s ease);
+}
+.tph-root .tph-more:last-child {
+  margin-bottom: 0;
+}
+.tph-root .tph-more:hover:not(:disabled) {
+  border-color: var(--color-blue, #1859ED);
+}
+.tph-root .tph-side {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tph-root .tph-map {
+  position: relative;
+  height: 440px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #F1F4F9;
+}
+.tph-root .tph-map__canvas {
+  width: 100%;
+  height: 100%;
+}
+/* Карта спокойная, серая — как в макете; точки аптек остаются цветными */
+.tph-root .tph-map [class*="-ground-pane"] {
+  filter: grayscale(.85) contrast(1.6) brightness(.93);
+}
+.tph-root .tph-map__text {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  right: 16px;
+  color: #64748B;
+  font-size: 14px;
+  line-height: 150%;
+  text-align: center;
+  transform: translateY(-50%);
+}
+.tph-root .tph-mapbtn {
+  padding: 13px 24px;
+  border-radius: 14px;
+  color: var(--color-white, #FFFFFF);
+  background: var(--color-blue, #1859ED);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 150%;
+  text-align: center;
+  transition: var(--transition, all .3s ease);
+}
+.tph-root .tph-mapbtn:hover {
+  box-shadow: 0 0 10px var(--color-blue, #1859ED);
+}
+
+/* ---------- лекарства ---------- */
+.tph-root .tph-med {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+/* Пустой блок не добавляет второго отступа, но остаётся на месте: его изменения читает экранный диктор */
+.tph-root .tph-results--none {
+  margin-top: -16px;
+}
+.tph-root .tph-popular {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tph-root .tph-popular__label {
+  color: #465568;
+  font-size: 13px;
+  line-height: 150%;
+}
+.tph-root .tph-tag {
+  padding: 4px 12px;
+  border-radius: 200px;
+  color: var(--color-dark-blue, #10172A);
+  background: #F1F4F9;
+  font-family: var(--font-inter-bold, inherit);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 150%;
+  transition: var(--transition, all .3s ease);
+}
+.tph-root .tph-tag:hover {
+  color: var(--color-white, #FFFFFF);
+  background: var(--color-dark-blue, #10172A);
+}
+.tph-root .tph-drugs {
+  border-bottom: 1px solid #E1E8F0;
+  transition: opacity .2s ease;
+}
+.tph-root .tph-drugs + .tph-more {
+  margin: 16px auto 0;
+}
+.tph-root .tph-drug {
+  border-top: 1px solid #E1E8F0;
+}
+.tph-root .tph-text + .tph-drugs {
+  margin-top: 12px;
+}
+.tph-root .tph-drug__head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+}
+.tph-root .tph-drug__texts {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tph-root .tph-drug__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.tph-root .tph-drug__name,
+.tph-root .tph-drug__sum {
+  color: var(--color-dark-blue, #10172A);
+  font-family: var(--font-inter-bold, inherit);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 150%;
+}
+.tph-root .tph-drug__name {
+  overflow-wrap: anywhere;
+}
+.tph-root button.tph-drug__head:hover .tph-drug__name {
+  color: var(--color-blue, #1859ED);
+}
+.tph-root .tph-drug__sub,
+.tph-root .tph-drug__from {
+  color: #64748B;
+  font-size: 13px;
+  line-height: 150%;
+}
+.tph-root .tph-drug__price {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.tph-root .tph-drug__arrow {
+  width: 16px;
+  height: 16px;
+  transition: transform .3s ease;
+}
+.tph-root .tph-drug__arrow--up {
+  transform: rotate(180deg);
+}
+.tph-root .tph-drug__more {
+  margin-bottom: 14px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: #F9FAFC;
+}
+.tph-root .tph-drug__group {
+  color: #465568;
+  font-size: 13px;
+  line-height: 150%;
+}
+.tph-root .tph-drug__group .tph-link {
+  margin-left: 8px;
+  font-size: 13px;
+}
+.tph-root .tph-packs + .tph-drug__group {
+  margin-top: 14px;
+}
+.tph-root .tph-pack {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  font-size: 14px;
+  line-height: 150%;
+}
+.tph-root .tph-pack__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tph-root .tph-pack__price {
+  flex: none;
+  font-family: var(--font-inter-bold, inherit);
+  font-weight: 600;
+}
+.tph-root .tph-credits {
+  margin-top: -12px;
+  color: #64748B;
+  font-size: 12px;
+  line-height: 150%;
+}
+.tph-root .tph-credits a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+@keyframes tph-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+
+/* Панель стоит рядом с меню раздела, поэтому на средних экранах ей тесно раньше, чем странице */
+@media (max-width: 1400px) {
+  .tph-root .tph-main {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+  .tph-root .tph-item__route {
+    padding: 11px 18px;
+  }
+}
+@media (max-width: 991px) {
+  .tph-root .tph-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tph-root .tph-side {
+    position: static;
+  }
+  .tph-root .tph-map {
+    height: 300px;
+  }
+}
+@media (max-width: 576px) {
+  .tph-root {
+    gap: 16px;
+  }
+  .tph-root .tph-main {
+    gap: 16px;
+  }
+  .tph-root .tph-box {
+    padding: 16px;
+    border-radius: 16px;
+  }
+  .tph-root .tph-box__title {
+    font-size: 18px;
+  }
+  .tph-root .tph-search {
+    padding: 0 14px;
+  }
+  /* 16px и крупнее — иначе iOS увеличивает страницу при вводе */
+  .tph-root .tph-search__input {
+    height: 47px;
+    font-size: 16px;
+  }
+  .tph-root .tph-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -16px;
+    padding: 2px 16px;
+    scrollbar-width: none;
+  }
+  .tph-root .tph-chips::-webkit-scrollbar {
+    display: none;
+  }
+  .tph-root .tph-item {
+    gap: 10px;
+  }
+  .tph-root .tph-item__icon {
+    align-self: flex-start;
+    width: 32px;
+    height: 32px;
+  }
+  .tph-root .tph-item__call {
+    width: 40px;
+    height: 40px;
+  }
+  .tph-root .tph-item__route {
+    padding: 9px 14px;
+    font-size: 14px;
+  }
+  .tph-root .tph-map {
+    height: 260px;
+    border-radius: 16px;
+  }
+  .tph-root .tph-drug__head {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    position: relative;
+    padding-right: 28px;
+  }
+  .tph-root .tph-drug__texts {
+    flex-basis: 100%;
+  }
+  .tph-root .tph-drug__price {
+    align-items: flex-start;
+  }
+  .tph-root .tph-drug__arrow {
+    position: absolute;
+    top: 18px;
+    right: 0;
+  }
+  .tph-root .tph-drug__more {
+    padding: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tph-root *,
+  .tph-root *::before,
+  .tph-root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

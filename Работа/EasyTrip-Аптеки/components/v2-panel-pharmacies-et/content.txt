@@ -1,0 +1,168 @@
+<div class="tph-root" :lang="uiLang">
+  <!-- Поиск аптеки: название, улица, район, город -->
+  <form class="tph-search" role="search" @submit.prevent="load">
+    <img class="tph-search__icon" src="/store/api/v1/file/photos/svgs/et-icon-pharmacies-searcher.svg" alt="">
+    <input v-model="query" type="text" class="tph-search__input" :placeholder="t.searchPh" :aria-label="t.searchPh"
+           maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search" @input="onQuery">
+    <button v-if="query" type="button" class="tph-clear" :title="t.clear" :aria-label="t.clear" @click="clearQuery">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true">
+        <path d="M5 5L15 15M15 5L5 15" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </form>
+
+  <!-- Фильтры складываются. «Доставка» видна, только если такие аптеки есть; «Без рецепта» — про лекарства ниже -->
+  <div class="tph-chips" role="group" :aria-label="t.filters">
+    <button v-for="f in filters" :key="f.code" type="button" class="tph-chip" :class="{ 'tph-chip--on': f.on }"
+            :aria-pressed="f.on ? 'true' : 'false'" @click="toggleFilter(f.code)">{{ f.label }}</button>
+  </div>
+
+  <div v-if="notice" class="tph-notice" role="status">
+    <span>{{ notice }}</span>
+    <button v-if="locState !== 'ask'" type="button" class="tph-link" @click="locate">{{ t.locate }}</button>
+  </div>
+
+  <div class="tph-main">
+    <!-- Список -->
+    <section class="tph-box tph-list" :aria-busy="state === 'loading' ? 'true' : 'false'">
+      <h3 class="tph-box__title" aria-live="polite">{{ title }}</h3>
+
+      <ul v-if="state === 'loading' && !items.length" class="tph-items" aria-hidden="true">
+        <li v-for="n in 4" :key="n" class="tph-item tph-item--empty"><span></span></li>
+      </ul>
+      <p v-else-if="state === 'error'" class="tph-text">
+        {{ t.loadError }}
+        <button type="button" class="tph-link" @click="load">{{ t.retry }}</button>
+      </p>
+      <p v-else-if="!items.length" class="tph-text">
+        {{ onlyOpen ? t.emptyOpen : t.empty }}
+        <button v-if="hasFilters" type="button" class="tph-link" @click="resetFilters">{{ t.showAll }}</button>
+      </p>
+
+      <ul v-else class="tph-items" :class="{ 'tph-items--busy': state === 'loading' }">
+        <li v-for="p in shownItems" :id="uid + '-' + p.id" :key="p.id" class="tph-item"
+            :class="{ 'tph-item--on': p.id === selectedId }" @click="select(p)">
+          <img class="tph-item__icon" src="/store/api/v1/file/photos/pngs/et-icon-pharmacies-medical-box.png" alt="">
+          <div class="tph-item__texts">
+            <div class="tph-item__top">
+              <button type="button" class="tph-item__name" @click.stop="select(p)">{{ p.name || t.pharmacy }}</button>
+              <span v-if="p.rating" class="tph-item__rating">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path fill="currentColor" d="M8 1.6L9.95 5.55L14.3 6.18L11.15 9.25L11.9 13.6L8 11.55L4.1 13.6L4.85 9.25L1.7 6.18L6.05 5.55L8 1.6Z"/>
+                </svg>
+                {{ p.rating }}
+              </span>
+            </div>
+            <p class="tph-item__where">{{ whereLine(p) }}</p>
+            <p class="tph-badge" :class="'tph-badge--' + p.status">{{ statusText(p) }}</p>
+          </div>
+          <a v-if="p.phone" class="tph-item__call" :href="'tel:' + p.phone" :title="p.phone"
+             :aria-label="t.call + ': ' + (p.name || t.pharmacy) + ', ' + p.phone" @click.stop>
+            <img src="/store/api/v1/file/photos/svgs/et-icon-pharmacies-phone.svg" alt="">
+          </a>
+          <a class="tph-item__route" :href="routeUrl(p)" target="_blank" rel="noopener"
+             :aria-label="t.route + ': ' + (p.name || t.pharmacy)" @click.stop>{{ t.route }}</a>
+        </li>
+      </ul>
+
+      <button v-if="shownItems.length < items.length && state !== 'error'" type="button" class="tph-more"
+              @click="shown += MORE">{{ t.more }}</button>
+      <p v-if="onlyOpen && unknownHours && state === ''" class="tph-text tph-text--hint">
+        {{ fill(t.hiddenHours, unknownHours) }}
+        <button type="button" class="tph-link" @click="toggleFilter('open')">{{ t.show }}</button>
+      </p>
+    </section>
+
+    <!-- Карта: небольшой вид, по кнопке — на весь экран -->
+    <div class="tph-side">
+      <div class="tph-map">
+        <div ref="map" class="tph-map__canvas"></div>
+        <p v-if="mapState !== 'ready'" class="tph-map__text">{{ mapState === 'error' ? t.mapError : t.loading }}</p>
+      </div>
+      <button type="button" class="tph-mapbtn" @click="openMap">{{ t.onMap }}</button>
+    </div>
+  </div>
+
+  <!-- Поиск лекарства -->
+  <section ref="med" class="tph-box tph-med">
+    <h3 class="tph-box__title">{{ t.medTitle }}</h3>
+    <form class="tph-search tph-search--soft" role="search" @submit.prevent="loadDrugs">
+      <img class="tph-search__icon" src="/store/api/v1/file/photos/svgs/et-icon-pharmacies-searcher.svg" alt="">
+      <input ref="medInput" v-model="medQuery" type="text" class="tph-search__input" :placeholder="t.medPh" :aria-label="t.medPh"
+             maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search" @input="onMedQuery">
+      <button v-if="medQuery" type="button" class="tph-clear" :title="t.clear" :aria-label="t.clear" @click="clearDrugs">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true">
+          <path d="M5 5L15 15M15 5L5 15" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </form>
+
+    <div class="tph-popular">
+      <span class="tph-popular__label">{{ t.popular }}</span>
+      <button v-for="p in t.popularList" :key="p" type="button" class="tph-tag" @click="pickPopular(p)">{{ p }}</button>
+    </div>
+
+    <p v-if="otc" class="tph-text">
+      {{ t.otcOnly }}
+      <button type="button" class="tph-link" @click="toggleFilter('otc')">{{ t.turnOff }}</button>
+    </p>
+
+    <div :class="{ 'tph-results--none': !medState && !drugs.length }" aria-live="polite"
+         :aria-busy="medState === 'loading' ? 'true' : 'false'">
+      <p v-if="medState === 'error'" class="tph-text">
+        {{ t.loadError }}
+        <button type="button" class="tph-link" @click="loadDrugs">{{ t.retry }}</button>
+      </p>
+      <p v-else-if="medState === 'loading' && !drugs.length" class="tph-text">{{ t.loading }}</p>
+      <p v-else-if="medState === 'empty'" class="tph-text">{{ otc ? t.medEmptyOtc : t.medEmpty }}</p>
+      <template v-else-if="drugs.length">
+        <p v-if="similar" class="tph-text">{{ t.similar }}</p>
+        <ul class="tph-drugs" :class="{ 'tph-items--busy': medState === 'loading' }">
+          <li v-for="m in drugs" :key="m.id" class="tph-drug">
+            <component :is="m.shop || m.limit ? 'button' : 'div'" class="tph-drug__head" :type="m.shop || m.limit ? 'button' : null"
+                       :aria-expanded="m.shop || m.limit ? (openDrug === m.id ? 'true' : 'false') : null" @click="toggleDrug(m)">
+              <span class="tph-drug__texts">
+                <span class="tph-drug__top">
+                  <span class="tph-drug__name">{{ m.name }}</span>
+                  <span class="tph-badge" :class="'tph-badge--' + m.dispensing">{{ t[m.dispensing] }}</span>
+                </span>
+                <span class="tph-drug__sub">{{ drugLine(m) }}</span>
+              </span>
+              <span v-if="m.shop || m.limit" class="tph-drug__price">
+                <span class="tph-drug__sum">{{ priceLine(m) }}</span>
+                <span class="tph-drug__from">{{ m.shop ? chainName(m.shop.chain) : t.limitShort }}</span>
+              </span>
+              <svg v-if="m.shop || m.limit" class="tph-drug__arrow" :class="{ 'tph-drug__arrow--up': openDrug === m.id }"
+                   viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+                <path d="M12.6668 6L8.00016 10L3.3335 6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </component>
+            <div v-if="openDrug === m.id" class="tph-drug__more">
+              <template v-for="g in priceGroups(m)">
+                <p :key="g.kind" class="tph-drug__group">
+                  {{ g.title }}
+                  <button v-if="g.chain" type="button" class="tph-link" @click="showChain(g.chain)">{{ t.showShops }}</button>
+                </p>
+                <ul :key="g.kind + '-packs'" class="tph-packs">
+                  <li v-for="(x, n) in g.packs" :key="n" class="tph-pack">
+                    <span class="tph-pack__name">{{ x.pack }}<template v-if="x.country"> · {{ countryName(x.country) }}</template></span>
+                    <span class="tph-pack__price">{{ x.price }}</span>
+                  </li>
+                </ul>
+              </template>
+            </div>
+          </li>
+        </ul>
+        <button v-if="drugs.length < drugsTotal && !similar" type="button" class="tph-more" :disabled="medState === 'loading'"
+                @click="moreDrugs">{{ t.more }}</button>
+      </template>
+    </div>
+
+    <p class="tph-text">{{ t.medNote }}</p>
+  </section>
+
+  <p class="tph-credits">
+    {{ t.credits }}
+    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
+  </p>
+</div>

@@ -1,0 +1,657 @@
+{
+  // Аптеки рядом и поиск лекарства. Данные — открытые эндпоинты P01 (v1/ti/pharmacy/*), см. 00-Обзор.md.
+  // Адрес карты — буква в букву как у v1-panel-navigator-et: одинаковый платформа грузит один раз.
+  scripts: [`https://api-maps.yandex.ru/2.1/?apikey=YOUR_API_KEY&lang=uz_UZ`],
+
+  data() {
+    // Подписи. uz — кириллица (локаль сайта uz), la — латиница. Буквы вне Windows-1251 записаны
+    // \u-кодами (escape_cp1251.py), иначе при копировании станут «?».
+    const UI = {
+      uz: {
+        searchPh: 'Дорихона ёки манзил…', clear: 'Тозалаш', filters: 'Фильтрлар',
+        open: '\u04b2озир очи\u049b', all_day: '24/7', delivery: 'Етказиб бериш', otcFilter: 'Рецептсиз', near: 'Энг я\u049bин',
+        found: '{n} та дорихона топилди', pharmacy: 'Дорихона', heading: 'Дорихоналар', loading: 'Юкланмо\u049bда…',
+        route: 'Йўналиш', onMap: 'Харитада кўриш', call: '\u049aўн\u0493иро\u049b \u049bилиш',
+        closed: 'Ёпи\u049b', opensAt: '{t} да очилади', opensOn: '{d} {t} да очилади', tomorrow: 'эртага',
+        unknown: 'Иш ва\u049bти номаълум',
+        days: ['душанба', 'сешанба', 'чоршанба', 'пайшанба', 'жума', 'шанба', 'якшанба'],
+        more: 'Яна кўрсатиш', show: 'Кўрсатиш', showAll: 'Барчасини кўрсатиш',
+        hiddenHours: 'Яна {n} та дорихонанинг иш ва\u049bти маълум эмас.',
+        empty: 'Дорихона топилмади.', emptyOpen: '\u04b2озир очи\u049b дорихона топилмади.',
+        loadError: 'Маълумотни юклаб бўлмади.', retry: '\u049aайта уриниш',
+        locating: 'Жойлашувингиз ани\u049bланмо\u049bда. \u04b2озирча Тошкент маркази кўрсатилган.',
+        noLocation: 'Жойлашувингиз ани\u049bланмади, шунинг учун Тошкент маркази кўрсатилган. Ша\u04b3ар ёки кўча номини ёзишингиз мумкин.',
+        denied: 'Браузерда жойлашувга рухсат берилмаган, шунинг учун Тошкент маркази кўрсатилган. Ша\u04b3ар ёки кўча номини ёзишингиз мумкин.',
+        abroad: 'Сиз Ўзбекистондан таш\u049bаридасиз, шунинг учун Тошкент маркази кўрсатилган. Ша\u04b3ар ёки кўча номини ёзишингиз мумкин.',
+        locate: 'Жойлашувни ани\u049bлаш', you: 'Сиз шу ердасиз', mapError: 'Харита юкланмади',
+        medTitle: 'Дори \u049bидириш', medPh: 'Дори номини киритинг', popular: 'Кўп \u049bидирилади:',
+        popularList: ['Парацетамол', 'Нурофен', 'Смекта', 'Лоратадин', 'Валидол'],
+        otc: 'Рецептсиз', rx: 'Рецепт билан', both: '\u049aадо\u0493ига \u049bараб',
+        otcOnly: 'Фа\u049bат рецептсиз сотиладиган дорилар кўрсатилади.', turnOff: 'Ўчириш',
+        medEmpty: 'Бундай дори реестрда топилмади.', medEmptyOtc: 'Рецептсиз сотиладиган бундай дори топилмади.',
+        similar: 'Ани\u049b мос келадигани йў\u049b. Балки, шуни \u049bидиргандирсиз:',
+        sum: '{n} сўм', upTo: '{n} сўмгача', limitShort: 'энг ю\u049bори нарх',
+        limitTitle: 'Давлат белгилаган энг ю\u049bори нарх, {d}', shopTitle: '{c} нархлари, {d}', showShops: 'Дорихоналарини кўрсатиш',
+        medNote: 'Рецепт ва энг ю\u049bори нарх — давлат реестридан. Дорихона нархлари \u04b3озирча фа\u049bат «Дори-Дармон» тармо\u0493и бўйича. Дори борлигини телефон ор\u049bали ани\u049bланг.',
+        credits: 'Манбалар: Со\u0493ли\u049bни са\u049bлаш вазирлиги реестри, mpa.uz, «Дори-Дармон», ©',
+        m: 'м', km: 'км',
+        countries: 'Ўзбекистон|Россия|Украина|Германия|Венгрия|Словения|\u04b2индистон|Беларус|Польша|Покистон|Франция|Туркия|Болгария|' +
+          'Латвия|Грузия|Италия|Чехия|Швейцария|Молдова|Хитой|\u049aозо\u0493истон|Руминия|Вьетнам|Арманистон|Австрия|Ирландия|' +
+          'Бельгия|Эстония|Нидерландия|Испания|Буюк Британия|Аргентина|Корея|Дания|Япония|А\u049aШ',
+        forms: { tablet: 'таблетка', capsule: 'капсула', syrup: 'сироп', liquid: 'эритма', cream: 'мал\u04b3ам, крем', drops: 'томчи', supp: 'шамча',
+          spray: 'спрей', powder: 'кукун', patch: 'пластир', injection: 'инъекция', infusion: 'инфузия', herb: 'гиё\u04b3', other: 'бош\u049bа' }
+      },
+      la: {
+        searchPh: 'Dorixona yoki manzil…', clear: 'Tozalash', filters: 'Filtrlar',
+        open: 'Hozir ochiq', all_day: '24/7', delivery: 'Yetkazib berish', otcFilter: 'Retseptsiz', near: 'Eng yaqin',
+        found: '{n} ta dorixona topildi', pharmacy: 'Dorixona', heading: 'Dorixonalar', loading: 'Yuklanmoqda…',
+        route: 'Yo‘nalish', onMap: 'Xaritada ko‘rish', call: 'Qo‘ng‘iroq qilish',
+        closed: 'Yopiq', opensAt: '{t} da ochiladi', opensOn: '{d} {t} da ochiladi', tomorrow: 'ertaga',
+        unknown: 'Ish vaqti noma’lum',
+        days: ['dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba', 'yakshanba'],
+        more: 'Yana ko‘rsatish', show: 'Ko‘rsatish', showAll: 'Barchasini ko‘rsatish',
+        hiddenHours: 'Yana {n} ta dorixonaning ish vaqti ma’lum emas.',
+        empty: 'Dorixona topilmadi.', emptyOpen: 'Hozir ochiq dorixona topilmadi.',
+        loadError: 'Ma’lumotni yuklab bo‘lmadi.', retry: 'Qayta urinish',
+        locating: 'Joylashuvingiz aniqlanmoqda. Hozircha Toshkent markazi ko‘rsatilgan.',
+        noLocation: 'Joylashuvingiz aniqlanmadi, shuning uchun Toshkent markazi ko‘rsatilgan. Shahar yoki ko‘cha nomini yozishingiz mumkin.',
+        denied: 'Brauzerda joylashuvga ruxsat berilmagan, shuning uchun Toshkent markazi ko‘rsatilgan. Shahar yoki ko‘cha nomini yozishingiz mumkin.',
+        abroad: 'Siz O‘zbekistondan tashqaridasiz, shuning uchun Toshkent markazi ko‘rsatilgan. Shahar yoki ko‘cha nomini yozishingiz mumkin.',
+        locate: 'Joylashuvni aniqlash', you: 'Siz shu yerdasiz', mapError: 'Xarita yuklanmadi',
+        medTitle: 'Dori qidirish', medPh: 'Dori nomini kiriting', popular: 'Ko‘p qidiriladi:',
+        popularList: ['Paratsetamol', 'Nurofen', 'Smekta', 'Loratadin', 'Validol'],
+        otc: 'Retseptsiz', rx: 'Retsept bilan', both: 'Qadog‘iga qarab',
+        otcOnly: 'Faqat retseptsiz sotiladigan dorilar ko‘rsatiladi.', turnOff: 'O‘chirish',
+        medEmpty: 'Bunday dori reyestrda topilmadi.', medEmptyOtc: 'Retseptsiz sotiladigan bunday dori topilmadi.',
+        similar: 'Aniq mos keladigani yo‘q. Balki, shuni qidirgandirsiz:',
+        sum: '{n} so‘m', upTo: '{n} so‘mgacha', limitShort: 'eng yuqori narx',
+        limitTitle: 'Davlat belgilagan eng yuqori narx, {d}', shopTitle: '{c} narxlari, {d}', showShops: 'Dorixonalarini ko‘rsatish',
+        medNote: 'Retsept va eng yuqori narx — davlat reyestridan. Dorixona narxlari hozircha faqat «Dori-Darmon» tarmog‘i bo‘yicha. Dori borligini telefon orqali aniqlang.',
+        credits: 'Manbalar: Sog‘liqni saqlash vazirligi reyestri, mpa.uz, «Dori-Darmon», ©',
+        m: 'm', km: 'km',
+        countries: 'O‘zbekiston|Rossiya|Ukraina|Germaniya|Vengriya|Sloveniya|Hindiston|Belarus|Polsha|Pokiston|Fransiya|Turkiya|Bolgariya|' +
+          'Latviya|Gruziya|Italiya|Chexiya|Shveysariya|Moldova|Xitoy|Qozog‘iston|Ruminiya|Vyetnam|Armaniston|Avstriya|Irlandiya|' +
+          'Belgiya|Estoniya|Niderlandiya|Ispaniya|Buyuk Britaniya|Argentina|Koreya|Daniya|Yaponiya|AQSH',
+        forms: { tablet: 'tabletka', capsule: 'kapsula', syrup: 'sirop', liquid: 'eritma', cream: 'malham, krem', drops: 'tomchi', supp: 'shamcha',
+          spray: 'sprey', powder: 'kukun', patch: 'plastir', injection: 'inyeksiya', infusion: 'infuziya', herb: 'giyoh', other: 'boshqa' }
+      },
+      ru: {
+        searchPh: 'Аптека или адрес…', clear: 'Очистить', filters: 'Фильтры',
+        open: 'Сейчас открыто', all_day: '24/7', delivery: 'Доставка', otcFilter: 'Без рецепта', near: 'Рядом',
+        found: 'Найдено аптек: {n}', pharmacy: 'Аптека', heading: 'Аптеки', loading: 'Загружаем…',
+        route: 'Маршрут', onMap: 'Показать на карте', call: 'Позвонить',
+        closed: 'Закрыто', opensAt: 'откроется в {t}', opensOn: 'откроется {d} в {t}', tomorrow: 'завтра',
+        unknown: 'Часы работы неизвестны',
+        days: ['в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу', 'в воскресенье'],
+        more: 'Показать ещё', show: 'Показать', showAll: 'Показать все',
+        hiddenHours: 'Ещё у {n} аптек часы работы неизвестны.',
+        empty: 'Аптек не нашлось.', emptyOpen: 'Сейчас открытых аптек не нашлось.',
+        loadError: 'Не удалось загрузить данные.', retry: 'Повторить',
+        locating: 'Определяем, где вы. Пока показан центр Ташкента.',
+        noLocation: 'Не удалось определить, где вы, поэтому показан центр Ташкента. Можно написать город или улицу.',
+        denied: 'Браузеру запрещено определять место, поэтому показан центр Ташкента. Можно написать город или улицу.',
+        abroad: 'Вы не в Узбекистане, поэтому показан центр Ташкента. Можно написать город или улицу.',
+        locate: 'Определить место', you: 'Вы здесь', mapError: 'Карта не загрузилась',
+        medTitle: 'Поиск лекарства', medPh: 'Введите название лекарства', popular: 'Часто ищут:',
+        popularList: ['Парацетамол', 'Нурофен', 'Смекта', 'Лоратадин', 'Валидол'],
+        otc: 'Без рецепта', rx: 'По рецепту', both: 'Зависит от упаковки',
+        otcOnly: 'Показаны только лекарства без рецепта.', turnOff: 'Выключить',
+        medEmpty: 'Такого лекарства в реестре нет.', medEmptyOtc: 'Без рецепта такого лекарства нет.',
+        similar: 'Точного совпадения нет. Возможно, вы искали:',
+        sum: '{n} сум', upTo: 'до {n} сум', limitShort: 'предельная цена',
+        limitTitle: 'Предельная цена, установленная государством, {d}', shopTitle: 'Цены {c}, {d}', showShops: 'Показать аптеки сети',
+        medNote: 'Отпуск по рецепту и предельные цены — из госреестра. Цены аптек пока только по сети «Дори-Дармон». Есть ли лекарство, уточните по телефону.',
+        credits: 'Источники: реестр Минздрава, mpa.uz, «Дори-Дармон», ©',
+        m: 'м', km: 'км',
+        countries: 'Узбекистан|Россия|Украина|Германия|Венгрия|Словения|Индия|Беларусь|Польша|Пакистан|Франция|Турция|Болгария|' +
+          'Латвия|Грузия|Италия|Чехия|Швейцария|Молдова|Китай|Казахстан|Румыния|Вьетнам|Армения|Австрия|Ирландия|' +
+          'Бельгия|Эстония|Нидерланды|Испания|Великобритания|Аргентина|Корея|Дания|Япония|США',
+        forms: { tablet: 'таблетки', capsule: 'капсулы', syrup: 'сироп', liquid: 'раствор', cream: 'мазь, крем', drops: 'капли', supp: 'свечи',
+          spray: 'спрей', powder: 'порошок', patch: 'пластырь', injection: 'уколы', infusion: 'капельница', herb: 'травы', other: 'другое' }
+      },
+      en: {
+        searchPh: 'Pharmacy or address…', clear: 'Clear', filters: 'Filters',
+        open: 'Open now', all_day: '24/7', delivery: 'Delivery', otcFilter: 'No prescription', near: 'Nearest',
+        found: 'Pharmacies found: {n}', pharmacy: 'Pharmacy', heading: 'Pharmacies', loading: 'Loading…',
+        route: 'Directions', onMap: 'View on map', call: 'Call',
+        closed: 'Closed', opensAt: 'opens at {t}', opensOn: 'opens {d} at {t}', tomorrow: 'tomorrow',
+        unknown: 'Hours unknown',
+        days: ['on Monday', 'on Tuesday', 'on Wednesday', 'on Thursday', 'on Friday', 'on Saturday', 'on Sunday'],
+        more: 'Show more', show: 'Show', showAll: 'Show all',
+        hiddenHours: 'Opening hours are unknown for {n} more.',
+        empty: 'No pharmacies found.', emptyOpen: 'No open pharmacies found right now.',
+        loadError: 'Could not load the data.', retry: 'Try again',
+        locating: 'Finding your location. Showing central Tashkent for now.',
+        noLocation: 'Your location could not be found, so central Tashkent is shown. You can type a city or street.',
+        denied: 'Location access is off in your browser, so central Tashkent is shown. You can type a city or street.',
+        abroad: 'You are outside Uzbekistan, so central Tashkent is shown. You can type a city or street.',
+        locate: 'Use my location', you: 'You are here', mapError: 'The map did not load',
+        medTitle: 'Find a medicine', medPh: 'Enter a medicine name', popular: 'Popular:',
+        popularList: ['Paracetamol', 'Nurofen', 'Smecta', 'Loratadine', 'Validol'],
+        otc: 'No prescription', rx: 'Prescription only', both: 'Depends on the pack',
+        otcOnly: 'Showing only medicines sold without a prescription.', turnOff: 'Turn off',
+        medEmpty: 'This medicine is not in the register.', medEmptyOtc: 'No such medicine is sold without a prescription.',
+        similar: 'No exact match. You may have been looking for:',
+        sum: '{n} UZS', upTo: 'up to {n} UZS', limitShort: 'maximum price',
+        limitTitle: 'Maximum price set by the state, {d}', shopTitle: '{c} prices, {d}', showShops: 'Show its pharmacies',
+        medNote: 'Prescription status and maximum prices come from the state register. Pharmacy prices cover only the Dori-Darmon chain for now. Call to check that the medicine is in stock.',
+        credits: 'Sources: Ministry of Health register, mpa.uz, Dori-Darmon, ©',
+        m: 'm', km: 'km',
+        countries: 'Uzbekistan|Russia|Ukraine|Germany|Hungary|Slovenia|India|Belarus|Poland|Pakistan|France|Turkey|Bulgaria|' +
+          'Latvia|Georgia|Italy|Czechia|Switzerland|Moldova|China|Kazakhstan|Romania|Vietnam|Armenia|Austria|Ireland|' +
+          'Belgium|Estonia|Netherlands|Spain|United Kingdom|Argentina|Korea|Denmark|Japan|USA',
+        forms: { tablet: 'tablets', capsule: 'capsules', syrup: 'syrup', liquid: 'solution', cream: 'ointment, cream', drops: 'drops',
+          supp: 'suppositories', spray: 'spray', powder: 'powder', patch: 'patch', injection: 'injection', infusion: 'infusion', herb: 'herbs', other: 'other' }
+      }
+    };
+
+    // Страны в подписях countries — в этом порядке
+    const COUNTRIES = 'UZ RU UA DE HU SI IN BY PL PK FR TR BG LV GE IT CZ CH MD CN KZ RO VN AM AT IE BE EE NL ES GB AR KR DK JP US'.split(' ');
+
+    // Язык страницы платформа считает сама: ?locale= в адресе, затем выбор посетителя. Своих подписей нет
+    // (tr, zh, de, ko) — английские; каракалпакский — узбекская латиница
+    let site = (this.$localeInfo && this.$localeInfo.locale) || '';
+    try {
+      site = site || localStorage.getItem('platon_locale') || 'uz';
+    } catch (e) { site = 'uz'; /* localStorage закрыт настройками браузера */ }
+    if (!UI[site]) site = site === 'qq' ? 'la' : 'en';
+
+    return {
+      UI: Object.freeze(UI),
+      COUNTRIES: Object.freeze(COUNTRIES),
+      SHORT: 4,                 // строк в списке сразу, как в макете
+      MORE: 10,
+      CENTER: Object.freeze([41.311081, 69.240562]),
+      site: site,
+      uid: 'tph' + Math.random().toString(36).slice(2, 8),
+
+      query: '',
+      on: { open: true, all_day: false, delivery: false, near: false },
+      otc: false,
+      hasDelivery: true,        // кнопка есть сразу; уберётся, если таких аптек не окажется
+      items: [],
+      total: 0,
+      unknownHours: 0,
+      shown: 4,
+      selectedId: 0,
+      state: 'loading',         // loading, error или пусто
+
+      coords: null,             // [широта, долгота] посетителя
+      located: false,           // сервер считал расстояния от посетителя
+      locState: '',             // ask, ok, denied, none
+
+      mapState: 'loading',      // loading, ready, error
+
+      medQuery: '',
+      drugs: [],
+      drugsTotal: 0,
+      similar: false,
+      openDrug: 0,
+      medState: ''              // loading, error, empty или пусто
+    };
+  },
+
+  computed: {
+    t() { return this.UI[this.site]; },
+    uiLang() { return { uz: 'uz-Cyrl', la: 'uz-Latn', ru: 'ru', en: 'en' }[this.site]; },
+
+    filters() {
+      const list = [
+        { code: 'open', label: this.t.open, on: this.on.open },
+        { code: 'all_day', label: this.t.all_day, on: this.on.all_day },
+        { code: 'delivery', label: this.t.delivery, on: this.on.delivery },
+        { code: 'otc', label: this.t.otcFilter, on: this.otc },
+        { code: 'near', label: this.t.near, on: this.on.near }
+      ];
+      return this.hasDelivery ? list : list.filter(function (f) { return f.code !== 'delivery'; });
+    },
+
+    onlyOpen() { return this.on.open; },
+    hasFilters() { return this.on.open || this.on.all_day || this.on.delivery || this.on.near; },
+    shownItems() { return this.items.slice(0, this.shown); },
+
+    title() {
+      if (this.state === 'error' || (this.state === 'loading' && !this.items.length)) return this.t.heading;
+      return this.fill(this.t.found, this.total);
+    },
+
+    // Почему показан Ташкент, а не место посетителя. Ищут по тексту — место не важно
+    notice() {
+      if (this.located || this.query.trim() || this.state === 'error') return '';
+      if (this.locState === 'ask') return this.t.locating;
+      if (this.locState === 'denied') return this.t.denied;
+      if (this.locState === 'ok') return this.state === 'loading' ? '' : this.t.abroad;
+      return this.locState === 'none' ? this.t.noLocation : '';
+    }
+  },
+
+  created() {
+    this._seq = 0;
+    this._medSeq = 0;
+  },
+
+  mounted() {
+    document.addEventListener('visibilitychange', this.onVisible);
+    this.startMap(40);
+    this.start();
+  },
+
+  beforeDestroy() {
+    this._gone = true;
+    document.removeEventListener('visibilitychange', this.onVisible);
+    clearTimeout(this._queryTimer);
+    clearTimeout(this._medTimer);
+    clearTimeout(this._mapTimer);
+    if (this._map) {
+      this._map.destroy();
+      this._map = null;
+    }
+  },
+
+  methods: {
+    fill(text, n) { return text.replace('{n}', this.number(n)); },
+
+    number(n) {
+      return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+    },
+
+    // ---------- где посетитель ----------
+    // Разрешение уже дано — ждём место, чтобы список не прыгал с Ташкента. Иначе сразу показываем центр
+    // Ташкента, а место спрашиваем рядом: раздел без него почти бесполезен
+    start() {
+      const go = granted => {
+        if (this._gone) return;
+        this.locate();
+        if (!granted) this.load();
+      };
+      if (navigator.permissions && navigator.permissions.query) {
+        navigator.permissions.query({ name: 'geolocation' })
+          .then(function (p) { go(p.state === 'granted'); })
+          .catch(function () { go(false); });
+      } else {
+        go(false);
+      }
+    },
+
+    locate() {
+      if (!navigator.geolocation) {
+        this.locState = 'none';
+        return;
+      }
+      if (this.locState === 'ask') return;
+      this.locState = 'ask';
+      navigator.geolocation.getCurrentPosition(pos => {
+        if (this._gone) return;
+        this.locState = 'ok';
+        this.coords = [pos.coords.latitude, pos.coords.longitude];
+        this.load();
+      }, err => {
+        if (this._gone) return;
+        this.locState = err && err.code === 1 ? 'denied' : 'none';
+        if (!this._loadedAt) this.load();
+      }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+    },
+
+    // Вкладку открыли снова через полчаса — «сейчас открыто» уже могло устареть
+    onVisible() {
+      if (!document.hidden && this._loadedAt && Date.now() - this._loadedAt > 5 * 60000) this.load();
+    },
+
+    // ---------- аптеки ----------
+    onQuery() {
+      clearTimeout(this._queryTimer);
+      this._queryTimer = setTimeout(this.load, 400);
+    },
+
+    clearQuery() {
+      this.query = '';
+      this.load();
+    },
+
+    toggleFilter(code) {
+      if (code === 'otc') {
+        this.otc = !this.otc;
+        if (this.otc) this.scrollToMed();
+        if (this.medQuery.trim()) this.loadDrugs();
+        return;
+      }
+      this.on[code] = !this.on[code];
+      this.load();
+    },
+
+    resetFilters() {
+      Object.keys(this.on).forEach(k => { this.on[k] = false; });
+      this.load();
+    },
+
+    load() {
+      clearTimeout(this._queryTimer);
+      const seq = ++this._seq;
+      const params = { limit: 100, locale: this.site };
+      const q = this.query.trim();
+      const filters = Object.keys(this.on).filter(k => this.on[k]);
+      if (this.coords) {
+        params.lat = this.coords[0].toFixed(4);      // до 10 метров: точнее серверу незачем
+        params.lng = this.coords[1].toFixed(4);
+      }
+      if (q) params.q = q;
+      if (filters.length) params.filters = filters.join(',');
+      this.state = 'loading';
+      this.apiGet('nearest', params).then(d => {
+        if (seq !== this._seq || this._gone) return;
+        this._loadedAt = Date.now();
+        this.items = Object.freeze(d.items || []);
+        this.total = d.total || 0;
+        this.unknownHours = d.unknown_hours || 0;
+        this.hasDelivery = d.has_delivery === true;
+        this.located = d.located === true;
+        this.shown = this.SHORT;
+        this.selectedId = 0;
+        this.state = '';
+        this.drawMap();
+      }).catch(() => {
+        if (seq !== this._seq || this._gone) return;
+        this.items = [];
+        this.state = 'error';
+      });
+    },
+
+    whereLine(p) {
+      // До другого города «269 км» ничего не говорит — там важнее сам город
+      const known = p.distance !== null && p.distance <= 100000;
+      const parts = [];
+      if (known) parts.push(this.distance(p.distance));
+      const place = [p.address, !known || p.distance > 30000 || this.query.trim() || !p.address ? p.area : ''].filter(Boolean).join(', ');
+      if (place) parts.push(place);
+      return parts.join(' · ');
+    },
+
+    distance(m) {
+      if (m < 1000) return Math.max(10, Math.round(m / 10) * 10) + ' ' + this.t.m;
+      const km = m < 10000 ? (m / 1000).toFixed(1) : String(Math.round(m / 1000));
+      return (this.site === 'en' ? km : km.replace('.', ',')) + ' ' + this.t.km;
+    },
+
+    statusText(p) {
+      if (p.status === 'open') return p.all_day ? '24/7' : p.hours;
+      if (p.status !== 'closed') return this.t.unknown;
+      if (!p.opens) return this.t.closed;
+      const day = p.opens_in > 1
+        ? this.t.days[(new Date(Date.now() + 5 * 3600000).getUTCDay() + 6 + p.opens_in) % 7]     // день недели в Ташкенте
+        : (p.opens_in === 1 ? this.t.tomorrow : '');
+      return this.t.closed + ' · ' + (day ? this.t.opensOn.replace('{d}', day) : this.t.opensAt).replace('{t}', p.opens);
+    },
+
+    // Начало маршрута Яндекс определит сам: место посетителя в ссылку не кладём
+    routeUrl(p) {
+      return 'https://yandex.uz/maps/?rtext=~' + p.lat + ',' + p.lng + '&rtt=' + (p.distance !== null && p.distance <= 1500 ? 'pd' : 'auto');
+    },
+
+    select(p) {
+      this.selectedId = p.id;
+      if (!this._map) return;
+      this.paintPins();
+      this._map.setCenter([p.lat, p.lng], Math.max(this._map.getZoom(), 15), { duration: 300 });
+    },
+
+    showChain(chain) {
+      this.query = this.chainName(chain);
+      this.on.open = false;
+      this.load();
+      if (this.$el.scrollIntoView) this.$el.scrollIntoView({ block: 'start' });
+    },
+
+    // ---------- карта ----------
+    // ymaps грузит платформа (scripts выше). Ждём до 12 секунд
+    startMap(tries) {
+      if (this._gone) return;
+      if (window.ymaps && window.ymaps.ready) {
+        window.ymaps.ready(() => { if (!this._gone) this.initMap(); });
+        return;
+      }
+      if (tries <= 0) {
+        this.mapState = 'error';
+        return;
+      }
+      this._mapTimer = setTimeout(() => { this.startMap(tries - 1); }, 300);
+    },
+
+    initMap() {
+      const ymaps = window.ymaps;
+      try {
+        this._map = new ymaps.Map(this.$refs.map, { center: this.CENTER.slice(), zoom: 13, controls: [] },
+          { suppressMapOpenBlock: true, yandexMapDisablePoiInteractivity: true });
+      } catch (e) {
+        this.mapState = 'error';
+        if (window.console) console.warn('v2-panel-pharmacies-et: карта не создалась', e);
+        return;
+      }
+      // Маленькая карта не должна перехватывать прокрутку страницы
+      this._map.behaviors.disable(['scrollZoom'].concat(this.isTouch() ? ['drag'] : []));
+      // Стили точек — здесь, а не в css: на весь экран Яндекс переносит карту в body, мимо .tph-root
+      const pin = ymaps.templateLayoutFactory.createClass(
+        '<div style="box-sizing:border-box;width:26px;height:26px;border:2px solid #fff;border-radius:50%;cursor:pointer;' +
+        'background:$[properties.color];box-shadow:$[properties.shadow]"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" ' +
+        'stroke="#fff" stroke-width="3" stroke-linecap="round" style="display:block"><path d="M11 6.5V15.5M6.5 11H15.5"/></svg></div>');
+      this._pinOptions = {
+        iconLayout: pin, iconOffset: [-13, -13], hasBalloon: false,
+        iconShape: { type: 'Circle', coordinates: [13, 13], radius: 15 }
+      };
+      this._pins = new ymaps.Clusterer({ preset: 'islands#invertedDarkBlueClusterIcons', groupByCoordinates: false, gridSize: 48, maxZoom: 15 });
+      this._map.geoObjects.add(this._pins);
+      this._map.container.events.add('fullscreenenter', () => { this.onFull(true); });
+      this._map.container.events.add('fullscreenexit', () => { this.onFull(false); });
+      this.mapState = 'ready';
+      this.drawMap();
+    },
+
+    isTouch() { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); },
+
+    drawMap() {
+      if (!this._map) return;
+      const ymaps = window.ymaps;
+      this._map.balloon.close();
+      this._pins.removeAll();
+      this._marks = this.items.map(p => {
+        const mark = new ymaps.Placemark([p.lat, p.lng],
+          Object.assign({ id: p.id, hintContent: this.esc(p.name || this.t.pharmacy) }, this.pinLook(p, false)), this._pinOptions);
+        mark.events.add('click', () => { this.onPin(p); });
+        return mark;
+      });
+      this._pins.add(this._marks);
+      if (this._me) this._map.geoObjects.remove(this._me);
+      this._me = null;
+      if (this.located && this.coords) {
+        this._me = new ymaps.Placemark(this.coords, { hintContent: this.esc(this.t.you) }, { preset: 'islands#geolocationIcon' });
+        this._map.geoObjects.add(this._me);
+      }
+      // В кадре — ближайшие аптеки и посетитель, а не вся сотня точек
+      const near = this.items.slice(0, 8).map(function (p) { return [p.lat, p.lng]; });
+      if (this._me && !(this.items[0] && this.items[0].distance > 30000)) near.push(this.coords);
+      if (near.length > 1) {
+        this._map.setBounds(ymaps.util.bounds.fromPoints(near), { checkZoomRange: true, zoomMargin: 28 });
+      } else {
+        this._map.setCenter(near[0] || this.CENTER.slice(), near.length ? 15 : 12);
+      }
+    },
+
+    pinLook(p, on) {
+      return {
+        color: on ? '#1859ED' : ({ open: '#16A34A', closed: '#DC2626' }[p.status] || '#94A3B8'),
+        shadow: on ? '0 0 0 5px rgba(24,89,237,.3)' : '0 2px 6px rgba(16,23,42,.28)'
+      };
+    },
+
+    paintPins() {
+      (this._marks || []).forEach((m, i) => {
+        const look = this.pinLook(this.items[i], this.items[i].id === this.selectedId);
+        if (m.properties.get('color') !== look.color) m.properties.set(look);
+      });
+    },
+
+    // На маленькой карте точка находит строку в списке, на большой — открывает карточку
+    onPin(p) {
+      this.selectedId = p.id;
+      this.paintPins();
+      if (this._full) {
+        this._map.balloon.open([p.lat, p.lng], { contentBody: this.balloon(p) }, { offset: [0, -10] });
+        return;
+      }
+      const n = this.items.indexOf(p);
+      if (n >= this.shown) this.shown = n + 1;
+      this.$nextTick(() => {
+        const row = document.getElementById(this.uid + '-' + p.id);
+        if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
+      });
+    },
+
+    balloon(p) {
+      const link = '" style="display:inline-block;margin:6px 16px 0 0;color:#1859ED;font-weight:600;text-decoration:none"';
+      return '<div style="min-width:200px;color:#10172A;font-size:14px;line-height:1.5"><b style="font-size:15px">' +
+        this.esc(p.name || this.t.pharmacy) + '</b><div style="color:#64748B">' + this.esc(this.whereLine(p)) + '</div><div>' +
+        this.esc(this.statusText(p)) + '</div>' +
+        (p.phone ? '<a href="tel:' + this.esc(p.phone) + link + '>' + this.esc(p.phone) + '</a>' : '') +
+        '<a href="' + this.esc(this.routeUrl(p)) + link + ' target="_blank" rel="noopener">' + this.esc(this.t.route) + '</a></div>';
+    },
+
+    openMap() {
+      if (this._map) {
+        this._map.container.enterFullscreen();
+        return;
+      }
+      const c = this.items.length ? [this.items[0].lat, this.items[0].lng] : (this.coords || this.CENTER);
+      window.open('https://yandex.uz/maps/?ll=' + c[1] + ',' + c[0] + '&z=14&text=' + encodeURIComponent(this.t.pharmacy), '_blank', 'noopener');
+    },
+
+    onFull(full) {
+      if (this._gone || !this._map) return;
+      this._full = full;
+      const names = ['zoomControl', 'geolocationControl', 'fullscreenControl'];
+      if (full) {
+        this._map.behaviors.enable(['drag', 'scrollZoom']);
+        names.forEach(n => { this._map.controls.add(n); });
+      } else {
+        this._map.balloon.close();
+        this._map.behaviors.disable(['scrollZoom'].concat(this.isTouch() ? ['drag'] : []));
+        names.forEach(n => { this._map.controls.remove(n); });
+      }
+    },
+
+    esc(s) {
+      return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    },
+
+    // ---------- лекарства ----------
+    scrollToMed() {
+      this.$nextTick(() => {
+        const el = this.$refs.med;
+        if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' });
+        if (this.$refs.medInput && !this.isTouch()) this.$refs.medInput.focus({ preventScroll: true });
+      });
+    },
+
+    onMedQuery() {
+      clearTimeout(this._medTimer);
+      this._medTimer = setTimeout(this.loadDrugs, 400);
+    },
+
+    clearDrugs() {
+      this.medQuery = '';
+      this.loadDrugs();
+      if (this.$refs.medInput) this.$refs.medInput.focus();
+    },
+
+    pickPopular(name) {
+      this.medQuery = name;
+      this.loadDrugs();
+    },
+
+    loadDrugs() { this.fetchDrugs(10); },
+    moreDrugs() { this.fetchDrugs(this.drugs.length + 20); },
+
+    fetchDrugs(limit) {
+      clearTimeout(this._medTimer);
+      const seq = ++this._medSeq;
+      const q = this.medQuery.trim();
+      if (q.length < 2) {
+        this.drugs = [];
+        this.drugsTotal = 0;
+        this.similar = false;
+        this.medState = '';
+        return;
+      }
+      const params = { q: q, limit: Math.min(limit, 50), locale: this.site };
+      if (this.otc) params.filters = 'otc';
+      this.medState = 'loading';
+      this.apiGet('medicines', params).then(d => {
+        if (seq !== this._medSeq || this._gone) return;
+        this.drugs = Object.freeze(d.items || []);
+        this.drugsTotal = Math.min(d.total || 0, 50);
+        this.similar = d.similar === true;
+        if (!this.drugs.some(m => m.id === this.openDrug)) this.openDrug = 0;
+        this.medState = this.drugs.length ? '' : 'empty';
+      }).catch(() => {
+        if (seq !== this._medSeq || this._gone) return;
+        this.drugs = [];
+        this.medState = 'error';
+      });
+    },
+
+    toggleDrug(m) {
+      if (m.shop || m.limit) this.openDrug = this.openDrug === m.id ? 0 : m.id;
+    },
+
+    drugLine(m) {
+      const forms = (m.forms || []).map(f => this.t.forms[f]).filter(Boolean).join(', ');
+      const same = m.substance && m.substance.toLowerCase() === String(m.name).toLowerCase();
+      return [same ? '' : m.substance, forms].filter(Boolean).join(' · ');
+    },
+
+    // Цена сети — от и до. Предельная — «до …»: дешевле можно, дороже нельзя
+    priceLine(m) {
+      if (!m.shop) return this.t.upTo.replace('{n}', this.number(m.limit.to));
+      const a = this.number(m.shop.from);
+      const b = this.number(m.shop.to);
+      return this.t.sum.replace('{n}', a === b ? a : a + ' – ' + b);
+    },
+
+    priceGroups(m) {
+      const out = [];
+      if (m.shop) {
+        out.push({ kind: 'shop', chain: m.shop.chain, packs: this.packs(m.shop, this.t.sum),
+          title: this.t.shopTitle.replace('{c}', this.chainName(m.shop.chain)).replace('{d}', this.date(m.shop.date)) });
+      }
+      if (m.limit) {
+        out.push({ kind: 'limit', chain: '', packs: this.packs(m.limit, this.t.upTo), title: this.t.limitTitle.replace('{d}', this.date(m.limit.date)) });
+      }
+      return out;
+    },
+
+    packs(info, text) {
+      return (info.packs || []).map(x => ({ pack: x.pack, country: x.country, price: text.replace('{n}', this.number(x.price)) }));
+    },
+
+    date(iso) { return String(iso || '').split('-').reverse().join('.'); },
+
+    chainName(code) {
+      const cyr = this.site === 'uz' || this.site === 'ru';
+      return { 'dori-darmon': cyr ? '«Дори-Дармон»' : 'Dori-Darmon' }[code] || code;
+    },
+
+    countryName(code) { return this.t.countries.split('|')[this.COUNTRIES.indexOf(code)] || code; },
+
+    // ---------- API ----------
+    // Эндпоинты открытые, поэтому без токена: с закончившимся входом сервер отвечает 401 и на них
+    apiGet(name, params) {
+      const base = String((this.$const && this.$const.API_ENDPOINT) || '').replace(/\/+$/, '');
+      const query = Object.keys(params).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); }).join('&');
+      return this.$api.get((base ? base + '/' : '') + 'v1/ti/pharmacy/' + name + '?' + query, { useAuthorization: false }).then(function (r) {
+        const d = r && r.data ? r.data.data : null;      // платформа кладёт ответ в response.data.data
+        if (!d || typeof d !== 'object') throw new Error('empty response');
+        return d;
+      });
+    }
+  }
+}
