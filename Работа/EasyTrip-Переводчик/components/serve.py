@@ -1,23 +1,24 @@
 # -*- coding: utf-8 -*-
 r"""
-Стенд переводчика: компонент и те же эндпоинты P01 и P03 — через эмулятор стадий (tools/emu_tr.py) на
-локальных копиях баз (pl_tr с P01, P02, P03, ms_tr с 01, 02, 04, 05, 06). Проверяет связку «компонент ↔ API»
+Стенд переводчика: компонент и те же эндпоинты P01, P03 и P04 — через эмулятор стадий (tools/emu_tr.py) на
+локальных копиях баз (pl_tr с P01–P04, ms_tr с 01, 02, 04–07). Проверяет связку «компонент ↔ API»
 целиком: имена полей, коды отказа, лайки, страницы истории, загрузку записи.
 
   /api/v1/ti/translator/<имя>                    -> стадии P01; ответ как у платформы: {"data": тело}
-  /file/api/v1/upload/category/translator_voice  -> «файловое хранилище»: файл — в папку стенда,
-                                                    строка — в project.files копии, ответ {"id": ...}
+  /file/api/v1/upload/category/<категория>       -> «файловое хранилище» (translator_voice, translator_image):
+                                                    файл — в папку стенда, строка — в project.files копии,
+                                                    ответ {"id": ...}
   /auth/login?next=...                           -> вход тестовым пользователем
   /                                              -> stand.html; остальное — файлы этой папки
 
 Токен стенда — uuid пользователя (Authorization: Bearer <uuid>); bearer-эндпоинт без него — 401.
 Любой другой токен — закончившийся вход: 401 на всех эндпоинтах, как на сервере.
-MyMemory — вживую (curl) или подделка, rs-voice (перевод, распознавание, озвучка) — подделки из
-emu_tr.py. Чем отвечать, говорит заголовок X-Stand, его ставит панель стенда. Вместо речи озвучка
+MyMemory — вживую (curl) или подделка, rs-voice (перевод, распознавание, озвучка) и OCR.space (текст
+с фото: всегда одно и то же меню) — подделки из emu_tr.py. Чем отвечать, говорит заголовок X-Stand, его ставит панель стенда. Вместо речи озвучка
 стенда — короткий звуковой сигнал. tts = 404 — эндпоинта озвучки нет, как на сервере до P03.
 
 Пишет только в копию ms_tr: история, счётчики, сбои, файлы, настройки rsvoice_api_key (подделка
-test-key), mymemory_email (пусто), stt_enabled, tts_enabled.
+test-key), ocr_api_key (подделка), mymemory_email (пусто), stt_enabled, tts_enabled.
 
 Запуск:  python -I serve.py [--port 8767] [--pl pl_tr] [--ms ms_tr] [--work <папка>]
 Затем:   http://127.0.0.1:8767/
@@ -35,6 +36,7 @@ import secrets
 import struct
 import sys
 import threading
+import time
 import urllib.parse
 import wave
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -48,9 +50,12 @@ import emu_tr  # noqa: E402
 UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
 CTYPE = re.compile(r'^[a-z0-9.+-]+/[a-z0-9.+-]+$')
 API = '/api/v1/ti/translator/'
-UPLOAD = '/file/api/v1/upload/category/translator_voice'
-VOICE_DIR = '/srv/platon/backend/resource/media/images/translator_voice/'
-ALLOWED = ('webm', 'ogg', 'oga', 'opus', 'm4a', 'mp4', 'aac', 'wav', 'mp3')     # как у категории в P01
+UPLOAD = '/file/api/v1/upload/category/'
+MEDIA_DIR = '/srv/platon/backend/resource/media/images/'
+# расширения — как у категорий в P01 и P04
+ALLOWED = {'translator_voice': ('webm', 'ogg', 'oga', 'opus', 'm4a', 'mp4', 'aac', 'wav', 'mp3'),
+           'translator_image': ('jpg', 'jpeg', 'png')}
+OCR_KEY = 'K-test'
 MAX_BYTES = 1024 * 1024                                                         # max_size 1024 КБ
 LOCK = threading.Lock()          # эмулятор не потокобезопасен: один вызов эндпоинта за раз
 STATE = {'tts': True, 'files': '', 'beep': ''}
@@ -132,6 +137,7 @@ class Handler(SimpleHTTPRequestHandler):
             out['rsvoice'] = f['rsvoice']
         if f.get('stt') in ('ok', 'empty', 'null', 'processing', 'throw'):
             out['stt'] = f['stt']
+        out['ocr_key'] = OCR_KEY
         out['tts_b64'] = STATE['beep']
         if f.get('tts') in ('utf8', 'silent', 'limit', 'throw', 'json', 'url', '404'):
             out['tts'] = f['tts']
@@ -162,8 +168,8 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError:
                 return self.send_json(400, {'message': 'Bad JSON'})
             return self.api('POST', u.path[len(API):], params if isinstance(params, dict) else {})
-        if u.path == UPLOAD:
-            return self.upload(body)
+        if u.path.startswith(UPLOAD) and u.path[len(UPLOAD):] in ALLOWED:
+            return self.upload(u.path[len(UPLOAD):], body)
         if u.path == '/stand/tts':
             return self.stand_tts(body)
         return self.send_json(404, {'message': 'Not found'})
@@ -190,7 +196,7 @@ class Handler(SimpleHTTPRequestHandler):
         return self.send_json(200, {'data': body})
 
     # ---------- файловое хранилище ----------
-    def upload(self, body):
+    def upload(self, category, body):
         user = self.user()
         if not user:
             return self.send_json(401, {'message': 'Unauthorized'})
@@ -209,7 +215,7 @@ class Handler(SimpleHTTPRequestHandler):
         data = part.get_payload(decode=True) or b''
         fname = part.get_filename() or ''
         ext = fname.rsplit('.', 1)[-1].lower() if '.' in fname else ''
-        if ext not in ALLOWED:
+        if ext not in ALLOWED[category]:
             return self.send_json(400, {'message': 'Extension not allowed: ' + ext})
         if not data or len(data) > MAX_BYTES:
             return self.send_json(400, {'message': 'Bad file size: %d' % len(data)})
@@ -222,10 +228,12 @@ class Handler(SimpleHTTPRequestHandler):
         with LOCK:
             emu_tr.ms("""insert into project.files (id, category_id, content_type, created_at, extension, name, path,
                                    size, state, version, save_mode, created_by)
-values ('%s', 8, '%s', localtimestamp, '%s', 'voice.%s', '%s%s.%s', %d, 0, 1, 'SYSTEM_SERVER', '%s');"""
-                      % (fid, ct, ext, ext, VOICE_DIR, fid, ext, len(data), user))
+values ('%s', 8, '%s', localtimestamp, '%s', 'file.%s', '%s%s/%s.%s', %d, 0, 1, 'SYSTEM_SERVER', '%s');"""
+                      % (fid, ct, ext, ext, MEDIA_DIR, category, fid, ext, len(data), user))
         print('  upload %s.%s %d байт (%s)' % (fid, ext, len(data), ct), flush=True)
-        return self.send_json(200, {'id': fid, 'name': 'voice.' + ext, 'extension': ext, 'size': len(data)})
+        # поля — как у хранилища на сервере (проверено 25.12.2026); обёртки data у него нет
+        return self.send_json(200, {'id': fid, 'name': 'file', 'extension': ext, 'contentType': ct, 'size': len(data),
+                                    'createdAt': time.strftime('%d.%m.%Y %H:%M:%S')})
 
     # ---------- вход и панель ----------
     def login(self, query):
@@ -263,6 +271,8 @@ def main():
         sys.exit('В %s нет эндпоинтов v1/ti/translator/* — сначала P01-Platon-API-переводчик.sql' % a.pl)
     emu_tr.setting('rsvoice_api_key', emu_tr.KEY)       # подделка: rs-voice на стенде поддельный
     emu_tr.setting('mymemory_email', None)
+    if 'image' in emu_tr.call('GET', API[5:] + 'phrases')[0]:
+        emu_tr.setting('ocr_api_key', OCR_KEY)          # подделка; без 07 такой настройки нет
     emu_tr.setting('stt_enabled', 'true')
     emu_tr.setting('tts_enabled', 'true')
     print('эндпоинтов P01: %d, базы %s / %s, файлы: %s' % (len(emu_tr.eps), a.pl, a.ms, STATE['files']))

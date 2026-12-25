@@ -1,0 +1,670 @@
+{
+  "info": {
+    "name": "easy-trip — tarjimon, mobil ilova",
+    "description": "Tarjimon API si, ssenariy tartibida.\n\n1. Variables: et_token ga o‘z tokeningizni yozing (ilova yuborayotgan Bearer token). Uni hech kimga yubormang.\n2. 07 va 10 da faylni tanlang.\n3. Run. 12-so‘rov faqat confirm_clear = yes bo‘lsa ishlaydi.\n\nHujjat — «Easy-trip таржимон — мобил илова учун API».",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{et_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const raw = String(pm.variables.get(\"et_token\") || \"\");",
+          "const token = raw.replace(/[\"'\\s]/g, \"\").replace(/^(Authorization:)?(Bearer)?/i, \"\");",
+          "if (token !== raw) { pm.variables.set(\"et_token\", token); }"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base",
+      "value": "https://easy-trip.com/endpoint/api"
+    },
+    {
+      "key": "file_base",
+      "value": "https://easy-trip.com/file/api"
+    },
+    {
+      "key": "et_token",
+      "value": ""
+    },
+    {
+      "key": "confirm_clear",
+      "value": ""
+    },
+    {
+      "key": "tr_id",
+      "value": ""
+    },
+    {
+      "key": "voice_id",
+      "value": ""
+    },
+    {
+      "key": "image_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 phrases — tillar, iboralar, sozlamalar",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null; try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "pm.test(\"HTTP 200\" + (ok ? \"\" : \", keldi \" + pm.response.code + \": \" + (pm.response.code === 401 ? \"et_token eskirgan yoki bo‘sh\" : (j && (j.message || j.detail)) || \"\")), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"tillar: \" + d.langs.length + \", iboralar bo‘limlari: \" + d.categories.length, () => pm.expect(d.langs.length > 100).to.eql(true));",
+              "    pm.test(\"stt = \" + d.stt + \", tts = \" + d.tts + \", image = \" + d.image, () => pm.expect(typeof d.image).to.eql(\"boolean\"));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "Tokensiz. Javobni qurilmada saqlang.",
+        "url": {
+          "raw": "{{base}}/v1/ti/translator/phrases",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "translator",
+            "phrases"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "02 translate — Auto Detect",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null; try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "pm.test(\"HTTP 200\" + (ok ? \"\" : \", keldi \" + pm.response.code + \": \" + (pm.response.code === 401 ? \"et_token eskirgan yoki bo‘sh\" : (j && (j.message || j.detail)) || \"\")), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"tarjima: \" + d.source + \" → \" + d.target + \": \" + d.translated_text + (d.reason ? \", reason = \" + d.reason : \"\"), () => pm.expect(d.reason).to.eql(null));",
+              "    pm.collectionVariables.set(\"tr_id\", d.id || \"\");",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "source = auto: til o‘zi aniqlanadi. id keyingi so‘rovlarga saqlanadi.",
+        "url": {
+          "raw": "{{base}}/v1/ti/translator/translate",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "translator",
+            "translate"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"¿Dónde está la estación de tren?\",\n  \"source\": \"auto\",\n  \"target\": \"uz\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "03 translate — tarixga yozmasdan",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null; try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "pm.test(\"HTTP 200\" + (ok ? \"\" : \", keldi \" + pm.response.code + \": \" + (pm.response.code === 401 ? \"et_token eskirgan yoki bo‘sh\" : (j && (j.message || j.detail)) || \"\")), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"tarjima: \" + d.translated_text + (d.reason ? \", reason = \" + d.reason : \"\"), () => pm.expect(d.reason).to.eql(null));",
+              "    pm.test(\"tarixga yozilmadi\", () => pm.expect(d.id).to.eql(null));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "«Tarixni saqlash» o‘chirilgan bo‘lsa: save = false, id = null.",
+        "url": {
+          "raw": "{{base}}/v1/ti/translator/translate",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "translator",
+            "translate"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Je ne parle pas ouzbek\",\n  \"source\": \"fr\",\n  \"target\": \"uz\",\n  \"save\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "04 history — tarix",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null; try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "pm.test(\"HTTP 200\" + (ok ? \"\" : \", keldi \" + pm.response.code + \": \" + (pm.response.code === 401 ? \"et_token eskirgan yoki bo‘sh\" : (j && (j.message || j.detail)) || \"\")), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"tarixda: \" + d.total + \", matn \" + d.kinds.text + \", rasm \" + d.kinds.image + (d.reason ? \", reason = \" + d.reason : \"\"), () => pm.expect(d.reason).to.eql(null));",
+              "    pm.test(\"tillar bo‘yicha: \" + d.langs.map((l) => l.code + \" \" + l.total).join(\", \"), () => pm.expect(d.items.length > 0).to.eql(true));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "Filtrlar: kind = text | image, lang, q, liked = true.",
+        "url": {
+          "raw": "{{base}}/v1/ti/translator/history?limit=20&offset=0",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "translator",
+            "history"
+          ],
+          "query": [
+            {
+              "key": "limit",
+              "value": "20"
+            },
+            {
+              "key": "offset",
+              "value": "0"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "05 like — saqlash",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null; try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "pm.test(\"HTTP 200\" + (ok ? \"\" : \", keldi \" + pm.response.code + \": \" + (pm.response.code === 401 ? \"et_token eskirgan yoki bo‘sh\" : (j && (j.message || j.detail)) || \"\")), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"saqlandi: \" + d.is_liked + (d.reason ? \", reason = \" + d.reason : \"\"), () => pm.expect(d.reason).to.eql(null));",
+              "    pm.test(\"is_liked = true\", () => pm.expect(d.is_liked).to.eql(true));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "id — 02-so‘rovdan.",
+        "url": {
+          "raw": "{{base}}/v1/ti/translator/like",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "translator",
+            "like"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{tr_id}}\",\n  \"liked\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "06 like — saqlanganlardan olish",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null; try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "pm.test(\"HTTP 200\" + (ok ? \"\" : \", keldi \" + pm.response.code + \": \" + (pm.response.code === 401 ? \"et_token eskirgan yoki bo‘sh\" : (j && (j.message || j.detail)) || \"\")), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"olib tashlandi\" + (d.reason ? \", reason = \" + d.reason : \"\"), () => pm.expect(d.reason).to.eql(null));",
+              "    pm.test(\"is_liked = false\", () => pm.expect(d.is_liked).to.eql(false));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "",
+        "url": {
+          "raw": "{{base}}/v1/ti/translator/like",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "translator",
+            "like"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{tr_id}}\",\n  \"liked\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "07 ovoz yozuvini yuklash",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null; try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "pm.test(\"HTTP 200\" + (ok ? \"\" : \", keldi \" + pm.response.code + \": \" + (pm.response.code === 401 ? \"et_token eskirgan yoki bo‘sh\" : (j && (j.message || j.detail)) || \"\")), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"fayl: \" + j.id + \", \" + j.size + \" bayt\", () => pm.expect(!!j.id).to.eql(true));",
+              "    pm.collectionVariables.set(\"voice_id\", j.id || \"\");",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "description": "Body → form-data → file: m4a yozuvni tanlang (namuna: Документация/примеры/voice-uz.m4a). Javob data ichida EMAS.",
+        "url": {
+          "raw": "{{file_base}}/v1/upload/category/translator_voice",
+          "host": [
+            "{{file_base}}"
+          ],
+          "path": [
+            "v1",
+            "upload",
+            "category",
+            "translator_voice"
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "voice-uz.m4a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "08 stt — nutqni matnga",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null; try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "pm.test(\"HTTP 200\" + (ok ? \"\" : \", keldi \" + pm.response.code + \": \" + (pm.response.code === 401 ? \"et_token eskirgan yoki bo‘sh\" : (j && (j.message || j.detail)) || \"\")), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"tanildi (\" + d.lang + \"): \" + d.text + (d.reason ? \", reason = \" + d.reason : \"\"), () => pm.expect(d.reason).to.eql(null));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "Bitta yozuv bir marta tanib olinadi: qayta yuborilsa — STT_FILE.",
+        "url": {
+          "raw": "{{base}}/v1/ti/translator/stt",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "translator",
+            "stt"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"file_id\": \"{{voice_id}}\",\n  \"lang\": \"auto\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "09 tts — ayol ovozi",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null; try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "pm.test(\"HTTP 200\" + (ok ? \"\" : \", keldi \" + pm.response.code + \": \" + (pm.response.code === 401 ? \"et_token eskirgan yoki bo‘sh\" : (j && (j.message || j.detail)) || \"\")), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"ovoz: \" + d.mime + \", base64 \" + (d.audio_base64 || \"\").length + (d.reason ? \", reason = \" + d.reason : \"\"), () => pm.expect(d.reason).to.eql(null));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "audio_base64 — mp3.",
+        "url": {
+          "raw": "{{base}}/v1/ti/translator/tts",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "translator",
+            "tts"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Xush kelibsiz!\",\n  \"lang\": \"uz\",\n  \"voice\": \"female\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "10 rasmni yuklash",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null; try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "pm.test(\"HTTP 200\" + (ok ? \"\" : \", keldi \" + pm.response.code + \": \" + (pm.response.code === 401 ? \"et_token eskirgan yoki bo‘sh\" : (j && (j.message || j.detail)) || \"\")), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"fayl: \" + j.id + \", \" + j.size + \" bayt\", () => pm.expect(!!j.id).to.eql(true));",
+              "    pm.collectionVariables.set(\"image_id\", j.id || \"\");",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "description": "Body → form-data → file: jpg yoki png, 1 MB gacha (namuna: Документация/примеры/menu-ru.jpg).",
+        "url": {
+          "raw": "{{file_base}}/v1/upload/category/translator_image",
+          "host": [
+            "{{file_base}}"
+          ],
+          "path": [
+            "v1",
+            "upload",
+            "category",
+            "translator_image"
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "menu-ru.jpg"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "11 image — rasmdan tarjima",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null; try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "pm.test(\"HTTP 200\" + (ok ? \"\" : \", keldi \" + pm.response.code + \": \" + (pm.response.code === 401 ? \"et_token eskirgan yoki bo‘sh\" : (j && (j.message || j.detail)) || \"\")), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"qatorlar: \" + (d.lines || []).length + \", \" + d.source + \" → \" + d.target + (d.reason ? \", reason = \" + d.reason : \"\"), () => pm.expect(d.reason).to.eql(null));",
+              "    pm.test(\"birinchi qator: \" + JSON.stringify((d.lines || [])[0]), () => pm.expect((d.lines || []).length > 0).to.eql(true));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "phrases dagi image = false bo‘lsa — IMAGE_OFF.",
+        "url": {
+          "raw": "{{base}}/v1/ti/translator/image",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "translator",
+            "image"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"file_id\": \"{{image_id}}\",\n  \"source\": \"auto\",\n  \"target\": \"uz\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "12 history/clear — tarixni tozalash (confirm_clear = yes)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.variables.get(\"confirm_clear\") !== \"yes\") { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let j = null; try { j = pm.response.json(); } catch (e) { j = null; }",
+              "const d = j && j.data ? j.data : (j || {});",
+              "const ok = pm.response.code === 200;",
+              "pm.test(\"HTTP 200\" + (ok ? \"\" : \", keldi \" + pm.response.code + \": \" + (pm.response.code === 401 ? \"et_token eskirgan yoki bo‘sh\" : (j && (j.message || j.detail)) || \"\")), () => pm.expect(pm.response.code).to.eql(200));",
+              "if (ok) {",
+              "    pm.test(\"o‘chirildi: \" + d.deleted + (d.reason ? \", reason = \" + d.reason : \"\"), () => pm.expect(d.reason).to.eql(null));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "DIQQAT: hisobingizdagi tarixni o‘chiradi, qaytarib bo‘lmaydi. Faqat confirm_clear = yes bo‘lsa yuboriladi.",
+        "url": {
+          "raw": "{{base}}/v1/ti/translator/history/clear",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "v1",
+            "ti",
+            "translator",
+            "history",
+            "clear"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"liked\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

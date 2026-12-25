@@ -1,10 +1,10 @@
-"""Сценарий P01 на локальных копиях: стадии переводчика через эмулятор бонусных карт (emu.py), с
-поддельными MyMemory и rs-voice вместо http платформы.
+"""Сценарий P01–P03 на локальных копиях: стадии переводчика через эмулятор бонусных карт (emu.py), с
+поддельными MyMemory, rs-voice и OCR.space вместо http платформы. Всё, что добавили 07 и P04, — emu_mob.py.
 
   python -I emu_tr.py <emu.py> <папка для временных файлов> [база platon] [база microservice]
   python -I emu_tr.py <emu.py> <папка> [база platon] [база microservice] --live
 
-Базы по умолчанию — pl_tr (platon с P01, P02, P03) и ms_tr (microservice с 01, 02, 04, 05, 06). Копии
+Базы по умолчанию — pl_tr (platon с P01–P04) и ms_tr (microservice с 01, 02, 04–07). Копии
 одноразовые: сценарий пишет в microservice историю, счётчики, сбои и файлы-записи.
 
 Модуль годится и для импорта: setup() + call() — так стенд компонента (components/serve.py) ходит в
@@ -22,6 +22,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 KEY = 'test-key'
 FAKE = {}             # поведение поддельных сервисов на один вызов эндпоинта
@@ -76,8 +77,16 @@ function mymemory(wire) {
   if (b === 'quota') return {responseData: {translatedText: 'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY. NEXT AVAILABLE IN 10 HOURS', match: 0},
                              quotaFinished: true, responseStatus: 429, responseDetails: 'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY.'};
   const qs = parseQuery(wire);
-  const lp = (qs.langpair || '').toLowerCase();
-  if (lp.split('|').length !== 2 || !lp.split('|').every(mmLang)) {
+  let lp = (qs.langpair || '').toLowerCase();
+  const auto = lp.startsWith('autodetect|');
+  const detected = auto ? FAKE.detect || 'en' : undefined;
+  if (auto) lp = lp.replace('autodetect', detected.toLowerCase());
+  // Проверено вживую 25.12.2026: один язык с обеих сторон — отказ, в том числе после автоопределения
+  if (lp.split('|')[0] === lp.split('|')[1]) {
+    const msg = 'PLEASE SELECT TWO DISTINCT LANGUAGES';
+    return {responseData: {translatedText: msg, match: null}, quotaFinished: false, responseStatus: '403', responseDetails: msg};
+  }
+  if (!auto && (lp.split('|').length !== 2 || !lp.split('|').every(mmLang))) {
     const msg = "'" + lp.toUpperCase() + "' IS AN INVALID TARGET LANGUAGE . EXAMPLE: LANGPAIR=EN|IT USING 2 LETTER ISO OR RFC3066 LIKE ZH-CN.";
     return {responseData: {translatedText: msg, match: 0}, quotaFinished: false, responseStatus: '403', responseDetails: msg};
   }
@@ -85,11 +94,12 @@ function mymemory(wire) {
   if (lp.startsWith('uz|') && /[а-яўқғҳ]/i.test(qs.q)) {
     return {responseData: {translatedText: null, match: null}, quotaFinished: false, responseStatus: 200, responseDetails: '', matches: []};
   }
-  let t = '[' + lp + '] ' + qs.q;
+  // Перенос строки возвращается сущностью и с пробелом после неё (проверено вживую 25.12.2026)
+  let t = qs.q.split('\n').map(s => '[' + lp + '] ' + s).join(b === 'glue' ? ' ' : '&#10; ');
   if (b === 'entities') t = t.replace(/'/g, '&#39;').replace(/"/g, '&quot;');
   const mt = {id: 0, segment: qs.q, translation: t, quality: 70, 'created-by': 'MT!', match: 0.85};
   const tm = (text, match) => ({id: '7', segment: 'What is the bank?', translation: text, quality: '74', 'created-by': 'MateCat', match});
-  const ans = (text, match, matches) => ({responseData: {translatedText: text, match}, quotaFinished: false, responseStatus: 200,
+  const ans = (text, match, matches) => ({responseData: {translatedText: text, match, detectedLanguage: detected}, quotaFinished: false, responseStatus: 200,
                                           responseDetails: '', matches});
   // fragment — память предлагает обрывок чужой фразы, машинный перевод рядом; exact — точное совпадение
   // без машинного; far — ни того ни другого; empty — перевода нет вовсе
@@ -107,7 +117,9 @@ function rsTranslate(body, h) {
   if (b === 'null') return null;
   if (b === 'error') return {error: {code: 'limit_exceeded', message: 'Oylik limit tugadi'}};
   const j = JSON.parse(body);
-  return {translation: '<rs ' + j.source + '>' + j.target + '> ' + j.text, source: j.source, target: j.target};
+  const t = s => '<rs ' + j.source + '>' + j.target + '> ' + s;
+  if (j.texts) return {translations: j.texts.map(t), source: j.source, target: j.target};
+  return {translation: t(j.text), source: j.source, target: j.target};
 }
 
 function rsStt(body, h) {
@@ -120,8 +132,9 @@ function rsStt(body, h) {
   if (b === 'null') return null;
   if (b === 'throw') throw new Error('I/O error on POST request: Connection reset');
   if (b === 'processing') return {job_id: 'job_9', status: 'processing'};
-  if (b === 'empty') return {job_id: 'job_8', status: 'completed', duration: 1.5, language: f.language, text: '', segments: []};
-  return {job_id: 'job_7', status: 'completed', duration: 3.2, language: f.language,
+  const lang = f.language === 'auto' ? FAKE.stt_lang || 'uz' : f.language;
+  if (b === 'empty') return {job_id: 'job_8', status: 'completed', duration: 1.5, language: lang, text: '', segments: []};
+  return {job_id: 'job_7', status: 'completed', duration: 3.2, language: lang,
           text: 'Registon maydoniga qanday borsam bo\u2018ladi?', segments: []};
 }
 
@@ -150,6 +163,25 @@ function rsTts(body, h, cb) {
     case 'url': return {audio_url: 'https://rs-voice.uz/a/1.mp3'};
   }
   throw new Error('нет такого варианта tts: ' + b);
+}
+
+// OCR.space: слова с координатами, строки из слов. FAKE.ocr — строки фото или вид отказа
+function ocrSpace(body, h) {
+  const b = FAKE.ocr || ['МЕНЮ', 'Плов по-бухарски ........ 45 000', '•...•', 'Зелёный чай'];
+  const f = parseQuery('?' + body);
+  if (h['Content-Type'] !== 'application/x-www-form-urlencoded' || !/^https:\/\/easy-trip\.com\/file\//.test(f.url || '')
+      || !/^(JPG|PNG)$/.test(f.filetype) || f.isOverlayRequired !== 'true') throw new Error('не тот запрос к OCR.space: ' + body);
+  if (h['apikey'] !== FAKE.ocr_key) return null;                       // 403 платформа отдаёт пустым
+  if (b === 'throw') throw new Error('I/O error on POST request: Read timed out');
+  if (b === 'busy') return {error: 'E584: Rate limit reached'};
+  if (b === 'error' || (b === 'error3' && f.OCREngine === '3'))
+    return {OCRExitCode: 3, IsErroredOnProcessing: true, ErrorMessage: ['Unable to recognize the file type'], ParsedResults: null};
+  const list = Array.isArray(b) ? b : ['МЕНЮ'];
+  const Lines = list.map((s, i) => ({LineText: s, MinTop: 100 + i * 50, MaxHeight: 40,
+    Words: s.split(' ').map((w, k) => ({WordText: w, Left: 40.4 + k * 100, Top: 100 + i * 50 + k * 2, Width: 90, Height: 30}))}));
+  const r = {OCRExitCode: 1, IsErroredOnProcessing: false, ErrorMessage: null, ParsedResults: [{FileParseExitCode: 1, TextOrientation: '0',
+    ParsedText: list.join('\r\n'), TextOverlay: FAKE.ocr_plain ? {Lines: []} : {Lines}}]};
+  return FAKE.ocr_string ? JSON.stringify(r) : r;
 }
 
 function curl(argv, enc) {
@@ -181,6 +213,7 @@ const http = {
     calls.push({m: 'POST', url, body, headers: h});
     if (url === 'https://rs-voice.uz/v1/translate') return rsTranslate(body, h);
     if (url === 'https://rs-voice.uz/v1/stt/transcribe') return rsStt(body, h);
+    if (url === 'https://api.ocr.space/parse/image') return ocrSpace(body, h);
     if (url === 'https://rs-voice.uz/v1/tts' || url === 'https://tts.example.workers.dev') return rsTts(body, h, cb);
     throw new Error('неожиданный POST ' + url);
   }
@@ -277,6 +310,13 @@ def setting(code, value):
        % ('null' if value is None else "'%s'" % value, code))
 
 
+def fresh_minute():
+    """Лимит считается по минутам базы: у конца минуты ждём следующую, иначе запросы попадут в разные."""
+    left = 60 - float(ms('select extract(second from now());'))
+    if left < 12:
+        time.sleep(left + 0.2)
+
+
 def errors_since(mark):
     return ms("select coalesce(string_agg(provider, ',' order by id), '') from project.ti_translator_errors where id > %d;" % mark)
 
@@ -293,13 +333,23 @@ values ('%s', 8, 'audio/webm', localtimestamp, '%s', 'voice.%s', '%s', %d, %d, 1
        % (fid, ext, ext, path or (VOICE_DIR + fid + '.' + ext), size, state, user))
 
 
+def clean(files, users):
+    """Следы прошлого прогона: свои файлы и свои пользователи. Остальное в копии не трогаем."""
+    ms("delete from project.ti_translator_stt_log where file_id like '%s%%';" % files)
+    ms("delete from project.files where id like '%s%%';" % files)
+    for t in ('history', 'usage'):
+        ms("delete from project.ti_translator_%s where user_id::text like '%s%%';" % (t, users))
+
+
 def scenario(live):
+    clean('8a81819bemu', '00000000-0000-4000-8000-00000000e00')
     print('эндпоинтов из platon:', len(eps), ' стадий:', sum(len(x['stages']) for x in eps.values()))
     expect = {('GET', A + 'phrases'): (None, 2, 300), ('POST', A + 'translate'): ('bearer', 4, 0),
               ('GET', A + 'history'): ('bearer', 2, 0), ('POST', A + 'like'): ('bearer', 2, 0),
-              ('POST', A + 'stt'): ('bearer', 4, 0), ('POST', A + 'tts'): ('bearer', 5, 0)}
+              ('POST', A + 'stt'): ('bearer', 4, 0), ('POST', A + 'tts'): ('bearer', 5, 0),
+              ('POST', A + 'image'): ('bearer', 6, 0), ('POST', A + 'history/clear'): ('bearer', 2, 0)}
     got = {k: (v['auth'], len(v['stages']), v['cache']) for k, v in eps.items()}
-    check(got == expect, 'P01 и P03: 6 эндпоинтов, phrases открыт и с кэшем 300 с, остальные bearer', got)
+    check(got == expect, 'P01, P03 и P04: 8 эндпоинтов, phrases открыт и с кэшем 300 с, остальные bearer', got)
     check(not any(eps[('POST', A + x)]['tx'] for x in ('translate', 'stt', 'tts')) and eps[('POST', A + 'like')]['tx'] is True,
           'транзакция: translate, stt и tts — нет (счётчик лимита не откатится), like — да')
 
@@ -458,8 +508,8 @@ def scenario(live):
     check(b7['id'] != b6['id'], 'продолжение другой парой языков — новая строка')
 
     print('== ответы MyMemory')
-    b, err = tr('Men adashib qoldim', 'uz', 'en', T2, mymemory='entities')
-    check(err is None and b['translated_text'] == "[uz|en] Men adashib qoldim" and b['provider'] == 'mymemory',
+    b, err = tr('Men yo‘l so‘ramoqchiman', 'uz', 'en', T2, mymemory='entities')
+    check(err is None and b['translated_text'] == "[uz|en] Men yo‘l so‘ramoqchiman" and b['provider'] == 'mymemory',
           'сущности &#39; &quot; — разбираются (здесь их нет — текст тот же)', b)
     b, err = tr("Bu 'osh' emas, \"palov\"", 'uz', 'en', T2, mymemory='entities')
     check(err is None and b['translated_text'] == "[uz|en] Bu 'osh' emas, \"palov\"", "&#39; и &quot; → ' и \"", b)
@@ -524,6 +574,7 @@ def scenario(live):
     check(err is None and b['provider'] == 'rsvoice' and len(gets) == 1, 'auto: при квоте raw не пробуем — сразу rs-voice', (b, gets))
 
     print('== лимиты')
+    fresh_minute()
     setting('translate_per_minute', '3')
     res = [tr('Limit %d' % i, 'uz', 'en', T4)[0]['reason'] for i in range(4)]
     check(res == [None, None, None, 'RATE_MINUTE'], '3 в минуту: четвёртый — RATE_MINUTE', res)
@@ -638,8 +689,8 @@ def scenario(live):
     b, err = stt('8a81819bemu0000000000001')
     post = CALLS[0] if CALLS else {}
     form = dict(x.split('=', 1) for x in post.get('body', '').split('&')) if post else {}
-    check(err is None and b == {'reason': None, 'text': 'Registon maydoniga qanday borsam bo‘ladi?'},
-          'stt: текст распознан', (b, err))
+    check(err is None and b == {'reason': None, 'lang': 'uz', 'text': 'Registon maydoniga qanday borsam bo‘ladi?'},
+          'stt: текст распознан, язык — какой просили', (b, err))
     check(post.get('url') == 'https://rs-voice.uz/v1/stt/transcribe'
           and post['headers']['Content-Type'] == 'application/x-www-form-urlencoded'
           and form.get('audio_url') == 'https%3A%2F%2Feasy-trip.com%2Ffile%2Fapi%2Fv1%2Fpublic%2Fdownload%2F8a81819bemu0000000000001'
@@ -752,6 +803,7 @@ def scenario(live):
     check(err is None and b == sound and CALLS[0]['url'] == 'https://tts.example.workers.dev', 'rsvoice_tts_url — запрос уходит в конвертер', CALLS)
     setting('rsvoice_tts_url', None)
 
+    fresh_minute()
     setting('tts_per_minute', '2')
     res = [tts(user=T4)[0]['reason'] for _ in range(3)]
     check(res == [None, None, 'RATE_MINUTE'], '2 озвучки в минуту: третья — RATE_MINUTE', res)
